@@ -1,11 +1,48 @@
 import { useState } from 'react'
-import { XCircle, ListChecks, Footprints, LifeBuoy } from 'lucide-react'
+import { XCircle, ListChecks, Footprints, LifeBuoy, CheckCircle2, Loader2, Circle } from 'lucide-react'
 import Button from '../ui/Button.jsx'
 import { PreflightChecklist, ConnectSteps, ConnectTroubleshooting } from './ConnectGuide.jsx'
 import { PREFLIGHT_ITEMS, SUPPORT_MAILTO } from '../../lib/whatsappConnectInfo.js'
 import { completeEmbeddedSignup } from '../../api/whatsappService.js'
 import { EMBEDDED_SIGNUP_AVAILABLE, startEmbeddedSignup } from '../../lib/metaEmbeddedSignup.js'
 import { explainConnectError } from '../../lib/whatsappConnectErrors.js'
+
+// Progreso en vivo mientras la ventana de Facebook está abierta. Meta solo
+// avisa al abrir y al terminar, así que el paso del medio se muestra como
+// "en curso" sin inventar un avance que no conocemos.
+const PROGRESS_STEPS = [
+  { id: 'opened', label: 'Se abrió la ventana de Facebook' },
+  { id: 'in-meta', label: 'Completá los pasos en esa ventana (número, cuenta, QR y permisos)' },
+  { id: 'meta-finished', label: 'Meta confirmó la conexión' },
+  { id: 'saving', label: 'Guardando en ZeroAutoapp' },
+]
+
+function ConnectProgress({ stage }) {
+  const order = ['opened', 'in-meta', 'meta-finished', 'saving']
+  const current = stage === 'opened' ? 1 : order.indexOf(stage)
+  return (
+    <ol className="mt-4 space-y-2" aria-live="polite">
+      {PROGRESS_STEPS.map((step, index) => {
+        const isDone = index < current
+        const isActive = index === current
+        return (
+          <li key={step.id} className="flex items-center gap-2.5 text-sm">
+            {isDone ? (
+              <CheckCircle2 size={18} className="shrink-0 text-emerald-400" />
+            ) : isActive ? (
+              <Loader2 size={18} className="shrink-0 animate-spin text-[var(--accent)]" />
+            ) : (
+              <Circle size={18} className="shrink-0 text-[var(--muted)]" />
+            )}
+            <span className={isDone ? 'text-[var(--text)]' : isActive ? 'font-semibold text-[var(--text-strong)]' : 'text-[var(--muted)]'}>
+              {step.label}
+            </span>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
 
 function Section({ icon: Icon, title, subtitle, children }) {
   return (
@@ -28,6 +65,7 @@ export default function ConnectPanel({ onConnected }) {
   const [checked, setChecked] = useState([])
   const [connecting, setConnecting] = useState(false)
   const [error, setError] = useState('')
+  const [stage, setStage] = useState('')
 
   const missing = PREFLIGHT_ITEMS.length - checked.length
 
@@ -38,14 +76,17 @@ export default function ConnectPanel({ onConnected }) {
   async function handleConnect() {
     setConnecting(true)
     setError('')
+    setStage('')
     try {
-      const { code, wabaId, phoneNumberId } = await startEmbeddedSignup()
+      const { code, wabaId, phoneNumberId } = await startEmbeddedSignup(setStage)
+      setStage('saving')
       const connection = await completeEmbeddedSignup({ code, wabaId, phoneNumberId })
       onConnected?.(connection)
     } catch (err) {
       setError(err.message || 'No se pudo completar la conexión con Facebook.')
     } finally {
       setConnecting(false)
+      setStage('')
     }
   }
 
@@ -74,6 +115,8 @@ export default function ConnectPanel({ onConnected }) {
                 {connecting ? 'Conectando… seguí en la ventana de Facebook' : 'Conectar con Facebook'}
               </Button>
             </div>
+
+            {connecting && stage && <ConnectProgress stage={stage} />}
 
             {explained && (
               <div className="mt-4 rounded-xl border border-red-500/40 bg-red-500/10 p-4" role="alert">

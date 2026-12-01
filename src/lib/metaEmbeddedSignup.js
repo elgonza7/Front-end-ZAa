@@ -47,7 +47,11 @@ function loadFacebookSdk() {
 // FB.login(); el wabaId/phoneNumberId salen aparte, por postMessage del
 // popup de Meta (evento "WA_EMBEDDED_SIGNUP") — pueden llegar en cualquier
 // orden, por eso se combinan con tryResolve() en vez de asumir uno primero.
-export function startEmbeddedSignup() {
+// onProgress (opcional) recibe 'opened' cuando se abre la ventana de Meta y
+// 'meta-finished' cuando Meta avisa que el flujo terminó. Meta NO avisa paso
+// por paso: solo al terminar, cancelar o fallar (y al cancelar dice en qué
+// pantalla quedó, en current_step).
+export function startEmbeddedSignup(onProgress) {
   if (!EMBEDDED_SIGNUP_AVAILABLE) {
     return Promise.reject(new Error('Falta configurar VITE_META_APP_ID / VITE_META_WHATSAPP_CONFIG_ID.'))
   }
@@ -99,9 +103,11 @@ export function startEmbeddedSignup() {
       if (data.event === 'FINISH' || data.event === 'FINISH_ONLY_WABA' || data.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING') {
         state.wabaId = data.data?.waba_id ?? state.wabaId
         state.phoneNumberId = data.data?.phone_number_id ?? state.phoneNumberId
+        onProgress?.('meta-finished')
         tryResolve()
       } else if (data.event === 'CANCEL') {
-        settleError('Cancelaste la conexión antes de terminar.')
+        const step = data.data?.current_step
+        settleError(step ? `Cancelaste la conexión antes de terminar (quedaste en la pantalla: ${step}).` : 'Cancelaste la conexión antes de terminar.')
       } else if (data.event === 'ERROR') {
         settleError(data.data?.error_message || 'Meta reportó un error durante la conexión.')
       }
@@ -112,6 +118,7 @@ export function startEmbeddedSignup() {
 
     loadFacebookSdk()
       .then((FB) => {
+        onProgress?.('opened')
         FB.login(
           (response) => {
             if (response.authResponse?.code) {

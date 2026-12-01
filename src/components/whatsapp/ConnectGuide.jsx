@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CheckCircle2, Circle, ChevronDown, AlertTriangle, Smartphone, QrCode, Lightbulb } from 'lucide-react'
+import { CheckCircle2, Circle, ChevronDown, AlertTriangle, Smartphone, QrCode, Lightbulb, ExternalLink, ShieldAlert } from 'lucide-react'
 import { PREFLIGHT_ITEMS } from '../../lib/whatsappConnectInfo.js'
 
 // Guía de conexión de WhatsApp para gente que no es de sistemas: lista previa,
@@ -8,35 +8,86 @@ import { PREFLIGHT_ITEMS } from '../../lib/whatsappConnectInfo.js'
 // algo sale mal. Todo sale de conexiones reales hechas en nov 2026 — ver
 // Zero/CLAUDE.md, sección "Coexistence con Embedded Signup".
 
-export function PreflightChecklist({ checked, onToggle }) {
+// Cómo se ve el estado de verificación en Meta, para que lo reconozcan.
+function VerificationStatusExample() {
   return (
-    <ul className="space-y-2">
-      {PREFLIGHT_ITEMS.map((item) => {
-        const isChecked = checked.includes(item.id)
-        return (
-          <li key={item.id}>
-            <button
-              type="button"
-              onClick={() => onToggle(item.id)}
-              aria-pressed={isChecked}
-              className={`flex w-full items-start gap-3 rounded-xl border px-4 py-3 text-left transition-colors ${
-                isChecked ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-[var(--border)] bg-[var(--bg)] hover:border-[var(--accent)]/50'
-              }`}
-            >
-              {isChecked ? (
-                <CheckCircle2 size={20} className="mt-0.5 shrink-0 text-emerald-400" />
-              ) : (
-                <Circle size={20} className="mt-0.5 shrink-0 text-[var(--muted)]" />
-              )}
-              <span>
-                <span className="block text-sm font-medium text-[var(--text-strong)]">{item.title}</span>
-                <span className="mt-0.5 block text-xs text-[var(--muted)]">{item.help}</span>
-              </span>
-            </button>
-          </li>
-        )
-      })}
-    </ul>
+    <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2" aria-hidden="true">
+      <div className="rounded-lg border border-emerald-500/40 bg-white p-3 text-[13px] text-gray-800">
+        <p className="text-xs font-semibold text-emerald-700">✓ Así se ve si YA está verificado</p>
+        <p className="mt-1.5 font-semibold">Estado de la verificación del negocio</p>
+        <p className="flex items-center gap-1 font-semibold text-blue-700">
+          <CheckCircle2 size={14} /> Verificado
+        </p>
+        <p className="mt-1 text-xs text-gray-500">Si además dice "WhatsApp needs more information", ignoralo: es para subir límites de envíos masivos.</p>
+      </div>
+      <div className="rounded-lg border border-amber-500/50 bg-white p-3 text-[13px] text-gray-800">
+        <p className="text-xs font-semibold text-amber-700">✗ Así se ve si FALTA verificar</p>
+        <p className="mt-1.5 font-semibold">Verificación del negocio</p>
+        <p className="text-xs text-gray-600">Cumple los requisitos para la verificación</p>
+        <span className="mt-1.5 inline-block rounded-md bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white">Iniciar verificación</span>
+      </div>
+    </div>
+  )
+}
+
+export function PreflightChecklist({ checked, onToggle }) {
+  const required = PREFLIGHT_ITEMS.filter((item) => item.required)
+  const rest = PREFLIGHT_ITEMS.filter((item) => !item.required)
+
+  function renderItem(item) {
+    const isChecked = checked.includes(item.id)
+    return (
+      <li
+        key={item.id}
+        className={`rounded-xl border px-4 py-3 transition-colors ${
+          isChecked ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-[var(--border)] bg-[var(--bg)]'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => onToggle(item.id)}
+          aria-pressed={isChecked}
+          className="flex w-full items-start gap-3 text-left"
+        >
+          {isChecked ? (
+            <CheckCircle2 size={20} className="mt-0.5 shrink-0 text-emerald-400" />
+          ) : (
+            <Circle size={20} className="mt-0.5 shrink-0 text-[var(--muted)]" />
+          )}
+          <span>
+            <span className="block text-sm font-medium text-[var(--text-strong)]">{item.title}</span>
+            <span className="mt-0.5 block text-xs text-[var(--muted)]">{item.help}</span>
+          </span>
+        </button>
+        {item.link && (
+          <a
+            href={item.link}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-2 ml-8 inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90"
+          >
+            {item.linkLabel} <ExternalLink size={13} />
+          </a>
+        )}
+        {item.id === 'verified' && <div className="ml-8"><VerificationStatusExample /></div>}
+      </li>
+    )
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-xl border-2 border-red-500/50 bg-red-500/5 p-4">
+        <p className="flex items-center gap-2 text-sm font-bold text-[var(--text-strong)]">
+          <ShieldAlert size={18} className="text-red-400" /> MUY IMPORTANTE — obligatorio antes de conectar
+        </p>
+        <p className="mt-1 text-xs text-[var(--text)]">
+          Si te saltás esto, Meta puede creer que tu cuenta es un robot y <strong>bloquearte el Facebook o el
+          WhatsApp</strong>. Nos pasó en pruebas reales: hacelo antes, no después.
+        </p>
+        <ul className="mt-3 space-y-2">{required.map(renderItem)}</ul>
+      </div>
+      <ul className="space-y-2">{rest.map(renderItem)}</ul>
+    </div>
   )
 }
 
@@ -120,13 +171,15 @@ const STEPS = [
   },
   {
     title: 'Escribí el número de WhatsApp Business',
-    body: 'En "Añade tu número de teléfono de WhatsApp" elegí Argentina (+54) y escribí el número sin el 0 y sin el 15. Ejemplo: 264 555 1234. Después tocá "Siguiente".',
+    body: 'Aparece "Agrega tu número de teléfono de WhatsApp". Arriba dejá "Ingresar un nuevo número de teléfono". El país viene en "US +1": CAMBIALO a Argentina (+54). Escribí el número sin el 0 y sin el 15 (ejemplo: 264 555 1234). Abajo pregunta "Mensaje de texto / Llamada telefónica": no importa cuál, tocá "Siguiente". Si el número está en WhatsApp Business, Meta lo detecta solo y NO te manda ningún código.',
     screen: (
-      <MockScreen title="Añade tu número de teléfono de WhatsApp">
-        <div className="grid grid-cols-[90px_1fr] gap-2">
-          <MockField label="País" value="AR +54" highlight />
+      <MockScreen title="Agrega tu número de teléfono de WhatsApp">
+        <MockField label="Número de teléfono" value="Ingresar un nuevo número de teléfono" />
+        <div className="grid grid-cols-[110px_1fr] gap-2">
+          <MockField label="País (cambiá US +1)" value="AR +54" highlight />
           <MockField label="Número" value="264 555 1234" highlight />
         </div>
+        <p className="text-xs text-gray-500">◉ Mensaje de texto ○ Llamada telefónica (no importa)</p>
         <MockButtons>
           <MockButton>Atrás</MockButton>
           <MockButton primary highlight>Siguiente</MockButton>
@@ -154,7 +207,7 @@ const STEPS = [
   },
   {
     title: 'Elegí la cuenta comercial (portfolio) de tu laboratorio',
-    body: 'Si tu laboratorio ya tiene una en Meta, elegila de la lista. Si no tiene ninguna, elegí "Crear un portfolio empresarial" y completá los datos REALES del laboratorio: nombre, email, país Argentina y sitio web (si no tenés, podés dejar el que aparece).',
+    body: 'Elegí de la lista la cuenta comercial que tu laboratorio YA tiene (la verificada del punto obligatorio). Solo si no tiene ninguna, elegí "Crear un portfolio empresarial" con los datos REALES del laboratorio. ¿Tenés varios laboratorios? Pueden ir todos en la misma cuenta comercial: cada número queda separado, con sus propios pacientes y conversaciones.',
     screen: (
       <MockScreen title="Selecciona los activos comerciales">
         <MockField label="Portfolio empresarial" value="Laboratorio (tu nombre real)" highlight />
@@ -164,7 +217,7 @@ const STEPS = [
         </MockButtons>
       </MockScreen>
     ),
-    tip: 'Usá los datos reales del laboratorio. Meta revisa estas cuentas y las que parecen inventadas o de prueba las puede bloquear.',
+    warning: 'No crees una cuenta comercial nueva "de prueba" en este paso: Meta bloquea las que se crean en el momento y sin verificar (nos pasó). Usá la existente y verificada.',
   },
   {
     title: 'Escaneá el código QR con el celular',
@@ -216,23 +269,70 @@ const STEPS = [
   },
 ]
 
+// La guía se agrupa en 3 partes que arrancan cerradas. Cada paso se marca
+// con "Ya lo hice" y se abre el siguiente.
+const PARTS = [
+  { title: 'Parte 1 — Entrar con Facebook', from: 0, to: 1 },
+  { title: 'Parte 2 — Tu número y tu negocio', from: 2, to: 4 },
+  { title: 'Parte 3 — Código QR, permisos y listo', from: 5, to: STEPS.length - 1 },
+]
+
 export function ConnectSteps() {
-  const [open, setOpen] = useState(0)
+  const [openPart, setOpenPart] = useState(-1)
+  const [open, setOpen] = useState(-1)
+  const [done, setDone] = useState([])
+
+  function markDone(index) {
+    setDone((prev) => (prev.includes(index) ? prev : [...prev, index]))
+    const next = index + 1
+    if (next < STEPS.length) {
+      setOpen(next)
+      setOpenPart(PARTS.findIndex((part) => next >= part.from && next <= part.to))
+    } else {
+      setOpen(-1)
+    }
+  }
 
   return (
-    <ol className="space-y-2">
-      {STEPS.map((step, index) => {
-        const isOpen = open === index
+    <div className="space-y-3">
+      {PARTS.map((part, partIndex) => {
+        const indexes = STEPS.map((_, i) => i).filter((i) => i >= part.from && i <= part.to)
+        const doneCount = indexes.filter((i) => done.includes(i)).length
+        const complete = doneCount === indexes.length
+        const isPartOpen = openPart === partIndex
         return (
-          <li key={step.title} className="rounded-xl border border-[var(--border)] bg-[var(--bg)]">
+          <div key={part.title} className={`rounded-2xl border ${complete ? 'border-emerald-500/40' : 'border-[var(--border)]'}`}>
+            <button
+              type="button"
+              onClick={() => setOpenPart(isPartOpen ? -1 : partIndex)}
+              aria-expanded={isPartOpen}
+              className="flex w-full items-center gap-3 px-4 py-3.5 text-left"
+            >
+              {complete ? (
+                <CheckCircle2 size={20} className="shrink-0 text-emerald-400" />
+              ) : (
+                <Circle size={20} className="shrink-0 text-[var(--muted)]" />
+              )}
+              <span className="flex-1 text-sm font-semibold text-[var(--text-strong)]">{part.title}</span>
+              <span className="text-xs text-[var(--muted)]">{doneCount}/{indexes.length}</span>
+              <ChevronDown size={18} className={`shrink-0 text-[var(--muted)] transition-transform ${isPartOpen ? 'rotate-180' : ''}`} />
+            </button>
+            {isPartOpen && (
+    <ol className="space-y-2 px-3 pb-3">
+      {indexes.map((index) => {
+        const step = STEPS[index]
+        const isOpen = open === index
+        const isDone = done.includes(index)
+        return (
+          <li key={step.title} className={`rounded-xl border bg-[var(--bg)] ${isDone ? 'border-emerald-500/40' : 'border-[var(--border)]'}`}>
             <button
               type="button"
               onClick={() => setOpen(isOpen ? -1 : index)}
               aria-expanded={isOpen}
               className="flex w-full items-center gap-3 px-4 py-3 text-left"
             >
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--accent)]/15 text-xs font-bold text-[var(--accent)]">
-                {index + 1}
+              <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${isDone ? 'bg-emerald-500/15 text-emerald-400' : 'bg-[var(--accent)]/15 text-[var(--accent)]'}`}>
+                {isDone ? '✓' : index + 1}
               </span>
               <span className="flex-1 text-sm font-medium text-[var(--text-strong)]">{step.title}</span>
               <ChevronDown size={18} className={`shrink-0 text-[var(--muted)] transition-transform ${isOpen ? 'rotate-180' : ''}`} />
@@ -254,15 +354,13 @@ export function ConnectSteps() {
                       <span>{step.tip}</span>
                     </p>
                   )}
-                  {index < STEPS.length - 1 && (
-                    <button
-                      type="button"
-                      onClick={() => setOpen(index + 1)}
-                      className="text-sm font-semibold text-[var(--accent)] underline"
-                    >
-                      Siguiente paso →
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => markDone(index)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/50 px-3 py-1.5 text-sm font-semibold text-emerald-400 hover:bg-emerald-500/10"
+                  >
+                    <CheckCircle2 size={15} /> {index < STEPS.length - 1 ? 'Ya lo hice, siguiente paso' : 'Ya lo hice'}
+                  </button>
                 </div>
                 {step.screen && (
                   <div>
@@ -276,6 +374,11 @@ export function ConnectSteps() {
         )
       })}
     </ol>
+            )}
+          </div>
+        )
+      })}
+    </div>
   )
 }
 
@@ -293,6 +396,10 @@ const PROBLEMS = [
   {
     q: 'Dice que el número "no cumple los requisitos" o que la cuenta está restringida',
     a: 'Es un bloqueo de Meta sobre la cuenta comercial. No reintentes muchas veces. Entrá a business.facebook.com → "Calidad de la cuenta" y pedí la revisión una sola vez. Escribinos y te ayudamos con el reclamo.',
+  },
+  {
+    q: 'Tengo varios laboratorios, cada uno con su WhatsApp Business',
+    a: 'Se puede. Un mismo Facebook y una misma cuenta comercial pueden tener varios números, y cada laboratorio queda totalmente separado (pacientes, conversaciones, flujo). En ZeroAutoapp cada laboratorio es una cuenta aparte con su propio email. Si usás Gmail no hace falta crear otro: agregá "+" y una palabra antes del @ (por ejemplo milab+sucursal@gmail.com). Te llega al mismo buzón, pero para ZeroAutoapp es otra cuenta.',
   },
   {
     q: 'La ventana de Facebook no se abre',

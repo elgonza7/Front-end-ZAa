@@ -23,7 +23,8 @@ export function AtencionHumanaTutorial() {
           <Headset size={14} className="text-[var(--accent)]" /> "Pidió hablar con alguien"
         </p>
         <p className="mt-1 text-xs text-[var(--muted)]">
-          El paciente eligió esa opción en el flujo (o el asistente lo detectó solo). El bot{' '}
+          El paciente eligió esa opción en el flujo (o el asistente lo detectó solo). Si pidió algo
+          concreto, el aviso lo dice (por ejemplo "Pidió: Retirar resultados"). El bot{' '}
           <strong>deja de responderle automáticamente</strong> a partir de ese momento — hasta que
           alguien del equipo toque "Tomar conversación" y le conteste a mano desde su WhatsApp
           (celular o, si tenés Coexistence, la misma app de siempre).
@@ -47,6 +48,19 @@ export function AtencionHumanaTutorial() {
       </p>
     </>
   )
+}
+
+// La IA etiqueta el tema de cada pedido (ej: "retirar resultados"). Si es
+// algo concreto se muestra eso; si es solo "quiero hablar con alguien",
+// queda el texto genérico.
+const GENERIC_TOPIC = /hablar|persona|humano|humana|atenci[oó]n|operador|asesor|saludo/i
+
+function handoffLabel(conv) {
+  const topic = (conv.topic || "").trim()
+  if (topic && !GENERIC_TOPIC.test(topic)) {
+    return "Pidió: " + topic.charAt(0).toUpperCase() + topic.slice(1)
+  }
+  return conv.reason === "ResultsRequest" ? "Pidió su resultado" : "Pidió hablar con alguien"
 }
 
 function timeAgo(isoString) {
@@ -126,7 +140,7 @@ export default function HandoffInbox() {
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-sm font-semibold text-[var(--text-strong)]">{conv.patientName}</p>
                       <Badge variant={isResultsRequest ? 'gold' : 'neutral'}>
-                        {isResultsRequest ? 'Pidió su resultado' : 'Pidió hablar con alguien'}
+                        {handoffLabel(conv)}
                       </Badge>
                     </div>
                     <p className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--muted)]">
