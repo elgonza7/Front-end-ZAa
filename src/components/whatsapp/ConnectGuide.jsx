@@ -225,10 +225,10 @@ const STEPS = [
     screen: (
       <MockScreen title="Usa la aplicación de WhatsApp Business para escanear el código QR">
         <MockQr />
-        <p className="text-center text-xs text-gray-500">Escanealo una sola vez desde el celular</p>
+        <p className="text-center text-xs text-gray-500">Escanealo UNA vez y esperá sin tocar nada (puede tardar varios minutos)</p>
       </MockScreen>
     ),
-    warning: 'No escanees el código varias veces seguidas: WhatsApp puede poner tu cuenta "en revisión" por 24 horas.',
+    warning: 'MUY IMPORTANTE: escanealo UNA sola vez y tené paciencia. Después de escanear puede tardar varios minutos sin que parezca pasar nada: es normal. NO lo vuelvas a escanear, no cierres la ventana, no recargues la página y no toques nada en el celular ni en la computadora. Dejá todo como está hasta que aparezca la pantalla siguiente. Si lo escaneás varias veces, WhatsApp puede poner tu cuenta "en revisión" por 24 horas.',
   },
   {
     title: 'Aceptá los permisos',

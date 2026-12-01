@@ -10,6 +10,16 @@ function safeHomePath() {
   return '/'
 }
 
+// Después de cada deploy, los archivos de cada pantalla cambian de nombre:
+// una pestaña abierta de antes pide uno que ya no existe y falla al
+// navegar. Eso se arregla recargando (una sola vez cada 30 s, para no
+// entrar en un bucle si el problema es otro).
+const RELOAD_KEY = 'zaa-chunk-reload-at'
+function isChunkLoadError(error) {
+  const message = String(error?.message || '')
+  return /dynamically imported module|Importing a module script failed|error loading dynamically|ChunkLoadError|Failed to fetch/i.test(message)
+}
+
 // Red de seguridad de último recurso: si un error de render se escapa (un
 // campo inesperado en una respuesta del backend, por ejemplo), React
 // desmonta todo el árbol y deja la pantalla en blanco/negra sin ningún
@@ -26,6 +36,13 @@ export default class ErrorBoundary extends Component {
 
   componentDidCatch(error, info) {
     console.error('Error no manejado en la UI:', error, info)
+    if (isChunkLoadError(error)) {
+      const last = Number(sessionStorage.getItem(RELOAD_KEY) || 0)
+      if (Date.now() - last > 30000) {
+        sessionStorage.setItem(RELOAD_KEY, String(Date.now()))
+        window.location.reload()
+      }
+    }
   }
 
   render() {
