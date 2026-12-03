@@ -49,8 +49,13 @@ export default function LabSettings() {
   async function handleLogoSelect(file) {
     setLogoUploading(true)
     try {
-      const { logoUrl } = await uploadLogo(file)
+      const { logoUrl, whatsappSynced, whatsappMessage } = await uploadLogo(file)
       set('logoUrl', logoUrl)
+      if (whatsappSynced === true) {
+        toast.success('Logo guardado. También se cambió la foto de perfil de tu WhatsApp Business.')
+      } else if (whatsappSynced === false) {
+        toast.error(whatsappMessage || 'El logo se guardó, pero no se pudo cambiar la foto de WhatsApp.')
+      }
     } catch (err) {
       toast.error(err.message || 'No se pudo subir el logo. Probá con otra imagen.')
     } finally {
@@ -138,7 +143,9 @@ export default function LabSettings() {
         <Card className="p-6">
           <h2 className="text-sm font-semibold text-[var(--text-strong)]">Marca y datos del laboratorio</h2>
           <p className="mt-1 text-xs text-[var(--muted)]">
-            El logo y el banner son opcionales — se muestran en el panel y en el enlace de resultados.
+            El logo y el banner son opcionales — se muestran en el panel y en el enlace de resultados. Si
+            tenés WhatsApp conectado, <strong>el logo también pasa a ser la foto de perfil de tu WhatsApp
+            Business</strong> (usá una imagen cuadrada, JPG o PNG, de al menos 640×640).
           </p>
 
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -218,8 +225,9 @@ export default function LabSettings() {
               <p className="mt-1.5 text-xs text-[var(--muted)]">
                 Al guardar, esto (junto con Dirección y Nombre del laboratorio) se actualiza automáticamente
                 en el perfil real de WhatsApp Business — se aplica cuando ya conectaste tu número. El
-                nombre grande que se ve arriba del todo en WhatsApp ("verified name") no se puede cambiar
-                desde acá: eso depende de una verificación de negocio en Meta Business Manager.
+                nombre grande que se ve arriba del todo en WhatsApp no se cambia desde acá: lo revisa y
+                aprueba Meta. Para cambiarlo, en el celular abrí WhatsApp Business → Herramientas para la
+                empresa → Perfil de empresa → tocá el nombre. Meta lo revisa (puede tardar unos días).
               </p>
             </div>
           </div>
