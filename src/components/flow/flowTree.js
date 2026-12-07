@@ -16,6 +16,12 @@ export const FLOW_LINK_TARGETS = {
     description:
       'Lleva a la pantalla Obras sociales, donde se activan y se personalizan los requisitos de cada una. No es una rama real de la conversación: el asistente ya usa esa información aunque no esté dibujada acá.',
   },
+  'indicaciones-analiticas': {
+    path: '/dashboard/indicaciones',
+    shortLabel: 'Ir a Indicaciones analíticas',
+    description:
+      'Lleva a la pantalla Indicaciones analíticas, donde se cargan las indicaciones de cada estudio (ayuno, orina, etc.). No es una rama real de la conversación: el asistente ya usa esa información aunque no esté dibujada acá.',
+  },
 }
 
 export function getNodeAtPath(tree, path) {

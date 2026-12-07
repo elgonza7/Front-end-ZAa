@@ -10,6 +10,48 @@ const LAB_ID_KEY = 'zero_lab_id'
 const MUST_CHANGE_PASSWORD_KEY = 'zero_must_change_password'
 const ONBOARDING_COMPLETED_KEY = 'zero_onboarding_completed'
 
+// "Mantener sesión iniciada": copia de la sesión en localStorage (sobrevive
+// a cerrar el navegador). La sesión activa de cada pestaña sigue viviendo en
+// sessionStorage (ver initCrossTabAuthSync): esta copia solo se usa para
+// arrancar una pestaña nueva ya logueada, así no se vuelve al bug de
+// pestañas que se pisan entre laboratorios distintos.
+const SAVED_SESSION_KEY = 'zero_saved_session'
+
+function readSavedSession() {
+  try {
+    return JSON.parse(localStorage.getItem(SAVED_SESSION_KEY) || 'null')
+  } catch {
+    return null
+  }
+}
+
+function patchSavedSession(patch) {
+  const saved = readSavedSession()
+  if (saved) localStorage.setItem(SAVED_SESSION_KEY, JSON.stringify({ ...saved, ...patch }))
+}
+
+function tokenExpired(token) {
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
+    return !payload.exp || payload.exp * 1000 <= Date.now()
+  } catch {
+    return true
+  }
+}
+
+// Se llama al arrancar la app: si esta pestaña no tiene sesión pero hay una
+// guardada y vigente, se usa esa.
+export function restoreSavedSession() {
+  if (sessionStorage.getItem(TOKEN_KEY)) return
+  const saved = readSavedSession()
+  if (!saved?.token) return
+  if (tokenExpired(saved.token)) {
+    localStorage.removeItem(SAVED_SESSION_KEY)
+    return
+  }
+  setAuthSession(saved)
+}
+
 export function getAuthToken() {
   return sessionStorage.getItem(TOKEN_KEY)
 }
@@ -34,6 +76,7 @@ export function getMustChangePassword() {
 export function setMustChangePassword(value) {
   if (value) sessionStorage.setItem(MUST_CHANGE_PASSWORD_KEY, 'true')
   else sessionStorage.removeItem(MUST_CHANGE_PASSWORD_KEY)
+  patchSavedSession({ mustChangePassword: !!value })
 }
 
 // true por default: para roles/casos sin un laboratorio todavía resuelto
@@ -46,12 +89,21 @@ export function getOnboardingCompleted() {
 export function setOnboardingCompleted(value) {
   if (value) sessionStorage.removeItem(ONBOARDING_COMPLETED_KEY)
   else sessionStorage.setItem(ONBOARDING_COMPLETED_KEY, 'false')
+  patchSavedSession({ onboardingCompleted: !!value })
 }
 
 // Guarda la sesión completa que devuelve POST /api/auth/login
 // ({ token, role, labId, mustChangePassword, onboardingCompleted }) — se
 // llama una sola vez, desde authService.login().
-export function setAuthSession({ token, role, labId, mustChangePassword, onboardingCompleted }) {
+export function setAuthSession({ token, role, labId, mustChangePassword, onboardingCompleted }, { remember } = {}) {
+  if (remember === true && token) {
+    localStorage.setItem(
+      SAVED_SESSION_KEY,
+      JSON.stringify({ token, role, labId, mustChangePassword, onboardingCompleted: onboardingCompleted ?? true }),
+    )
+  } else if (remember === false || !token) {
+    localStorage.removeItem(SAVED_SESSION_KEY)
+  }
   setAuthToken(token)
   if (role) sessionStorage.setItem(ROLE_KEY, role)
   else sessionStorage.removeItem(ROLE_KEY)

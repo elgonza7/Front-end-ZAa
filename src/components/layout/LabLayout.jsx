@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import DashboardLayout from './DashboardLayout.jsx'
 import { LAB_NAV_ITEMS } from '../../config/nav.js'
 import { getHandoffQueue } from '../../api/handoffService.js'
+import { getAuthorizations, AUTH_STATUS } from '../../api/authorizationsService.js'
 import { getLabProfile } from '../../api/labService.js'
 import { getAuthLabId } from '../../api/client.js'
 import { useVisiblePolling } from '../../lib/useVisiblePolling.js'
@@ -41,6 +42,7 @@ export default function LabLayout({
   children,
 }) {
   const [handoffCount, setHandoffCount] = useState(0)
+  const [authorizationCount, setAuthorizationCount] = useState(0)
   const [labName, setLabName] = useState(null)
 
   useEffect(() => {
@@ -63,6 +65,10 @@ export default function LabLayout({
     getHandoffQueue()
       .then((queue) => setHandoffCount(queue.length))
       .catch(() => {})
+    // Autorizaciones "por cargar": mismo aviso (número en el menú y en la pestaña).
+    getAuthorizations()
+      .then((items) => setAuthorizationCount(items.filter((a) => a.status === AUTH_STATUS.pending).length))
+      .catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -73,15 +79,17 @@ export default function LabLayout({
 
   // Con la pestaña en segundo plano, "(2) ZeroAutoapp" avisa que hay
   // pacientes esperando sin tener que mirar el panel.
+  const pendingTotal = handoffCount + authorizationCount
   useEffect(() => {
-    document.title = handoffCount > 0 ? `(${handoffCount}) ${title} · ${BASE_TITLE}` : `${title} · ${BASE_TITLE}`
+    document.title = pendingTotal > 0 ? `(${pendingTotal}) ${title} · ${BASE_TITLE}` : `${title} · ${BASE_TITLE}`
     return () => {
       document.title = BASE_TITLE
     }
-  }, [handoffCount, title])
+  }, [pendingTotal, title])
 
+  const badges = { handoff: handoffCount, authorizations: authorizationCount }
   const navItems = LAB_NAV_ITEMS.map((item) =>
-    item.badgeKey === 'handoff' ? { ...item, badge: handoffCount } : item,
+    item.badgeKey in badges ? { ...item, badge: badges[item.badgeKey] } : item,
   )
 
   return (

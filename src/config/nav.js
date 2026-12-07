@@ -11,6 +11,8 @@ import {
   MessagesSquare,
   GraduationCap,
   Stethoscope,
+  FlaskConical,
+  ClipboardCheck,
 } from 'lucide-react'
 
 export const LAB_NAV_ITEMS = [
@@ -19,8 +21,10 @@ export const LAB_NAV_ITEMS = [
   { label: 'Tutoriales', to: '/dashboard/tutoriales', icon: GraduationCap },
   { label: 'Flujo de conversación', to: '/dashboard/flujo', icon: GitBranch },
   { label: 'Obras sociales', to: '/dashboard/obras-sociales', icon: Stethoscope },
+  { label: 'Indicaciones analíticas', to: '/dashboard/indicaciones', icon: FlaskConical },
   { label: 'Configuración', to: '/dashboard/configuracion', icon: Settings },
   { label: 'Atención humana', to: '/dashboard/conversaciones', icon: Headset, badgeKey: 'handoff' },
+  { label: 'Autorizaciones', to: '/dashboard/autorizaciones', icon: ClipboardCheck, badgeKey: 'authorizations' },
   { label: 'Facturación', to: '/dashboard/facturacion', icon: CreditCard },
   { label: 'Centro de Ayuda', to: '/dashboard/ayuda', icon: LifeBuoy },
 ]

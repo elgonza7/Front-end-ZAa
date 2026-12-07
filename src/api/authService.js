@@ -4,7 +4,7 @@ const USE_MOCKS = false // flip to false once POST /api/auth/login exists
 
 // Real call (Minimal API): POST /api/auth/login { email, password }
 // Expected response: { token, role: "lab" | "admin", labId? }
-export async function login(email, password) {
+export async function login(email, password, remember = false) {
   if (USE_MOCKS) {
     const role = email.includes('admin') ? 'admin' : 'lab'
     const token = `mock.${role}.token`
@@ -15,9 +15,9 @@ export async function login(email, password) {
 
   const result = await apiFetch('/auth/login', {
     method: 'POST',
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, rememberMe: remember }),
   })
-  setAuthSession(result)
+  setAuthSession(result, { remember })
   return result
 }
 

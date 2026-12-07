@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Stethoscope, Search, Pencil, CheckCircle2, Loader2, Sparkles, ClipboardList, CalendarCheck, StickyNote } from 'lucide-react'
+import { Stethoscope, Search, Pencil, CheckCircle2, Loader2, Sparkles, ClipboardList, CalendarCheck, StickyNote, Plus, Trash2, RotateCcw } from 'lucide-react'
 import LabLayout from '../components/layout/LabLayout.jsx'
 import Card from '../components/ui/Card.jsx'
 import Switch from '../components/ui/Switch.jsx'
 import HelpButton from '../components/ui/HelpButton.jsx'
 import ErrorState from '../components/ui/ErrorState.jsx'
 import PageLoader from '../components/ui/PageLoader.jsx'
-import ObraSocialEditModal from '../components/settings/ObraSocialEditModal.jsx'
+import ObraSocialEditModal, { ObraSocialCreateModal } from '../components/settings/ObraSocialEditModal.jsx'
+import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
+import Button from '../components/ui/Button.jsx'
 import { useToast } from '../lib/toastContext.js'
-import { getObrasSociales, updateObrasSociales } from '../api/obrasSocialesService.js'
+import { getObrasSociales, updateObrasSociales, deleteObraSocial, restoreObraSocial } from '../api/obrasSocialesService.js'
 
 // Cuánto se espera después del último interruptor tocado antes de guardar:
 // si el laboratorio prende/apaga varias seguidas, se manda un solo pedido.
@@ -19,9 +21,15 @@ const FILTERS = [
   { id: 'activas', label: 'Activas' },
   { id: 'inactivas', label: 'Inactivas' },
   { id: 'personalizadas', label: 'Personalizadas' },
+  { id: 'propias', label: 'Agregadas por mí' },
+  { id: 'ocultas', label: 'Borradas' },
 ]
 
 function matchesFilter(obraSocial, filter) {
+  // Las del catálogo que el laboratorio "borró" solo se ven en su filtro, para poder restaurarlas.
+  if (filter === 'ocultas') return obraSocial.oculta
+  if (obraSocial.oculta) return false
+  if (filter === 'propias') return obraSocial.propia
   if (filter === 'activas') return obraSocial.habilitada
   if (filter === 'inactivas') return !obraSocial.habilitada
   if (filter === 'personalizadas') return obraSocial.personalizado
@@ -42,12 +50,16 @@ export function ObrasSocialesTutorial() {
       </p>
       <p>
         Con <strong>"Editar requisitos"</strong> escribís lo que pide tu laboratorio para esa obra
-        social (qué traer, qué autorizar, excepciones). Solo cambia para tu cuenta. Si te falta una
-        obra social, escribinos a{' '}
-        <a href="mailto:zeroautoapp@gmail.com" className="text-[var(--accent)] underline">
-          zeroautoapp@gmail.com
-        </a>{' '}
-        y la agregamos.
+        social (qué traer, qué autorizar, excepciones). Solo cambia para tu cuenta.
+      </p>
+      <p>
+        Si te falta una, tocá <strong>"Agregar obra social"</strong>. Con el tacho la borrás: si es
+        una que agregaste vos, se elimina; si es de la lista general, se esconde y la podés
+        recuperar desde el filtro <strong>"Borradas"</strong>.
+      </p>
+      <p>
+        Cuando el paciente nombra su obra social, el asistente le pasa <strong>todos</strong> los
+        requisitos que cargues acá (número de afiliado, token, fotos…), sin resumir.
       </p>
     </>
   )
@@ -73,6 +85,9 @@ export default function LabObrasSociales() {
   const [filter, setFilter] = useState('todas')
   const [saveState, setSaveState] = useState('idle') // idle | saving | saved
   const [editing, setEditing] = useState(null)
+  const [creating, setCreating] = useState(false)
+  const [deleting, setDeleting] = useState(null)
+  const [deleteBusy, setDeleteBusy] = useState(false)
   const saveTimer = useRef(null)
   const toast = useToast()
 
@@ -118,6 +133,42 @@ export default function LabObrasSociales() {
     scheduleSave(next)
   }
 
+  function handleCreated(created) {
+    setObrasSociales((prev) => [...prev, created])
+    setCreating(false)
+    setFilter('todas')
+    setQuery('')
+    toast.success(`${created.nombre} agregada y activa`)
+  }
+
+  async function confirmDelete() {
+    setDeleteBusy(true)
+    try {
+      await deleteObraSocial(deleting.id)
+      setObrasSociales((prev) =>
+        deleting.propia
+          ? prev.filter((o) => o.id !== deleting.id)
+          : prev.map((o) => (o.id === deleting.id ? { ...o, oculta: true, habilitada: false } : o)),
+      )
+      toast.success(`${deleting.nombre} borrada`)
+      setDeleting(null)
+    } catch (err) {
+      toast.error(err.message || 'No se pudo borrar. Intentá de nuevo.')
+    } finally {
+      setDeleteBusy(false)
+    }
+  }
+
+  async function handleRestore(obraSocial) {
+    try {
+      const restored = await restoreObraSocial(obraSocial.id)
+      setObrasSociales((prev) => prev.map((o) => (o.id === restored.id ? restored : o)))
+      toast.success(`${restored.nombre} restaurada y activa`)
+    } catch (err) {
+      toast.error(err.message || 'No se pudo restaurar. Intentá de nuevo.')
+    }
+  }
+
   function handleTextoSaved(updated) {
     setObrasSociales((prev) => prev.map((o) => (o.id === updated.id ? updated : o)))
     setEditing(null)
@@ -127,8 +178,9 @@ export default function LabObrasSociales() {
   const visible = obrasSociales.filter(
     (o) => matchesFilter(o, filter) && o.nombre.toLowerCase().includes(query.trim().toLowerCase()),
   )
-  const activeCount = obrasSociales.filter((o) => o.habilitada).length
-  const percent = obrasSociales.length ? Math.round((activeCount / obrasSociales.length) * 100) : 0
+  const listed = obrasSociales.filter((o) => !o.oculta)
+  const activeCount = listed.filter((o) => o.habilitada).length
+  const percent = listed.length ? Math.round((activeCount / listed.length) * 100) : 0
 
   return (
     <>
@@ -155,12 +207,12 @@ export default function LabObrasSociales() {
                   </div>
                   <div>
                     <p className="text-lg font-bold text-[var(--text-strong)]">
-                      {activeCount} de {obrasSociales.length} activas
+                      {activeCount} de {listed.length} activas
                     </p>
                     <p className="text-sm text-[var(--muted)]">El asistente solo habla de las activas.</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 text-sm" aria-live="polite">
+                <div className="flex flex-wrap items-center gap-3 text-sm" aria-live="polite">
                   {saveState === 'saving' && (
                     <span className="flex items-center gap-1.5 text-[var(--muted)]">
                       <Loader2 size={15} className="animate-spin" /> Guardando…
@@ -171,6 +223,9 @@ export default function LabObrasSociales() {
                       <CheckCircle2 size={15} /> Cambios guardados
                     </span>
                   )}
+                  <Button onClick={() => setCreating(true)} className="px-4 py-2 text-sm">
+                    <Plus size={16} /> Agregar obra social
+                  </Button>
                 </div>
               </div>
               <div className="mt-4 h-2 overflow-hidden rounded-full bg-[var(--bg)]">
@@ -214,7 +269,7 @@ export default function LabObrasSociales() {
                 <div className="flex gap-2">
                   <button
                     type="button"
-                    onClick={() => setHabilitada(visible.map((o) => o.id), true)}
+                    onClick={() => setHabilitada(visible.filter((o) => !o.oculta).map((o) => o.id), true)}
                     className="flex-1 rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-medium text-[var(--text-strong)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
                   >
                     Activar {query || filter !== 'todas' ? 'estas' : 'todas'}
@@ -250,7 +305,12 @@ export default function LabObrasSociales() {
                       <div className="min-w-0">
                         <p className="text-base font-semibold text-[var(--text-strong)]">{obraSocial.nombre}</p>
                         <p className={`mt-0.5 text-xs font-medium ${obraSocial.habilitada ? 'text-emerald-400' : 'text-[var(--muted)]'}`}>
-                          {obraSocial.habilitada ? 'Activa' : 'Inactiva'}
+                          {obraSocial.oculta ? 'Borrada' : obraSocial.habilitada ? 'Activa' : 'Inactiva'}
+                          {obraSocial.propia && (
+                            <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-sky-400/15 px-1.5 py-0.5 text-sky-300">
+                              <Plus size={11} /> Agregada por vos
+                            </span>
+                          )}
                           {obraSocial.personalizado && (
                             <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-[var(--accent)]/15 px-1.5 py-0.5 text-[var(--accent-soft)]">
                               <Sparkles size={11} /> Personalizada
@@ -258,11 +318,13 @@ export default function LabObrasSociales() {
                           )}
                         </p>
                       </div>
-                      <Switch
-                        checked={obraSocial.habilitada}
-                        onChange={(value) => setHabilitada([obraSocial.id], value)}
-                        label={`${obraSocial.habilitada ? 'Desactivar' : 'Activar'} ${obraSocial.nombre}`}
-                      />
+                      {!obraSocial.oculta && (
+                        <Switch
+                          checked={obraSocial.habilitada}
+                          onChange={(value) => setHabilitada([obraSocial.id], value)}
+                          label={`${obraSocial.habilitada ? 'Desactivar' : 'Activar'} ${obraSocial.nombre}`}
+                        />
+                      )}
                     </div>
 
                     <div className="mt-3 flex-1 space-y-1.5">
@@ -271,13 +333,33 @@ export default function LabObrasSociales() {
                       <Preview icon={StickyNote} label="Notas" text={obraSocial.notas} />
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => setEditing(obraSocial)}
-                      className="mt-4 flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] py-2 text-sm font-medium text-[var(--text-strong)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
-                    >
-                      <Pencil size={14} /> Editar requisitos
-                    </button>
+                    {obraSocial.oculta ? (
+                      <button
+                        type="button"
+                        onClick={() => handleRestore(obraSocial)}
+                        className="mt-4 flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] py-2 text-sm font-medium text-[var(--text-strong)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                      >
+                        <RotateCcw size={14} /> Restaurar
+                      </button>
+                    ) : (
+                      <div className="mt-4 flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setEditing(obraSocial)}
+                          className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] py-2 text-sm font-medium text-[var(--text-strong)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                        >
+                          <Pencil size={14} /> Editar requisitos
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleting(obraSocial)}
+                          aria-label={`Borrar ${obraSocial.nombre}`}
+                          className="flex items-center justify-center rounded-xl border border-[var(--border)] px-3 py-2 text-[var(--muted)] transition-colors hover:border-red-400 hover:text-red-400"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -286,6 +368,25 @@ export default function LabObrasSociales() {
         )}
       </LabLayout>
       <ObraSocialEditModal obraSocial={editing} onClose={() => setEditing(null)} onSaved={handleTextoSaved} />
+      <ObraSocialCreateModal open={creating} onClose={() => setCreating(false)} onCreated={handleCreated} />
+      <ConfirmDialog
+        open={!!deleting}
+        title="Borrar obra social"
+        confirmLabel="Borrar"
+        danger
+        loading={deleteBusy}
+        onCancel={() => setDeleting(null)}
+        onConfirm={confirmDelete}
+      >
+        {deleting?.propia ? (
+          <>¿Borrar <strong>{deleting?.nombre}</strong>? Se elimina con sus requisitos y el asistente deja de usarla.</>
+        ) : (
+          <>
+            ¿Borrar <strong>{deleting?.nombre}</strong> de tu lista? El asistente deja de usarla. Como es
+            de la lista general, la podés recuperar cuando quieras desde el filtro "Borradas".
+          </>
+        )}
+      </ConfirmDialog>
     </>
   )
 }

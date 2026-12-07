@@ -6,9 +6,10 @@ import App from './App.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 import { ToastProvider } from './components/ui/Toast.jsx'
 import { initTheme } from './lib/theme.js'
-import { initCrossTabAuthSync } from './api/client.js'
+import { initCrossTabAuthSync, restoreSavedSession } from './api/client.js'
 
 initTheme()
+restoreSavedSession()
 initCrossTabAuthSync()
 
 createRoot(document.getElementById('root')).render(

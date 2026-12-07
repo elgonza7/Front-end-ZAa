@@ -4,13 +4,13 @@ import Modal from '../ui/Modal.jsx'
 import Button from '../ui/Button.jsx'
 import InfoTooltip from '../ui/InfoTooltip.jsx'
 import { improveMessage } from '../../api/aiService.js'
-import { updateObraSocialTexto, resetObraSocialTexto } from '../../api/obrasSocialesService.js'
+import { updateObraSocialTexto, resetObraSocialTexto, createObraSocial } from '../../api/obrasSocialesService.js'
 
 // Un campo de texto + botón "Mejorar con IA", igual al que ya usa el editor
 // del flujo de conversación (FlowNodeEditor): acorta el texto para gastar
 // menos tokens sin sacar información médica/administrativa relevante — el
 // propio prompt del backend ya cuida eso (ver GeminiClient.ImproveTextAsync).
-function EditableField({ label, value, onChange, rows = 3 }) {
+export function EditableField({ label, value, onChange, rows = 3 }) {
   const [improving, setImproving] = useState(false)
   const [tokensConsumed, setTokensConsumed] = useState(null)
   const textareaRef = useRef(null)
@@ -120,8 +120,9 @@ function ObraSocialEditForm({ obraSocial, onSaved }) {
   return (
     <>
       <p className="text-xs text-[var(--muted)]">
-        Este texto es solo para tu laboratorio — no afecta a los demás. Dejalo como está si te sirve
-        el genérico, o ajustalo si tenés reglas propias para esta cobertura.
+        {obraSocial.propia
+          ? 'Esta obra social la agregó tu laboratorio. El asistente le pasa estos requisitos completos al paciente.'
+          : 'Este texto es solo para tu laboratorio — no afecta a los demás. Dejalo como está si te sirve el genérico, o ajustalo si tenés reglas propias para esta cobertura.'}
       </p>
 
       <div className="mt-4 space-y-5">
@@ -165,7 +166,7 @@ function ObraSocialEditForm({ obraSocial, onSaved }) {
           className="px-4 py-2.5 text-sm"
         >
           <Save size={16} />
-          {saving ? 'Guardando…' : 'Guardar personalización'}
+          {saving ? 'Guardando…' : obraSocial.propia ? 'Guardar' : 'Guardar personalización'}
         </Button>
       </div>
     </>
@@ -176,9 +177,104 @@ function ObraSocialEditForm({ obraSocial, onSaved }) {
 // de este laboratorio — si nunca lo tocó, se ven (y se pueden editar) los
 // valores del catálogo general como punto de partida.
 export default function ObraSocialEditModal({ obraSocial, onClose, onSaved }) {
+  const title = obraSocial ? `${obraSocial.propia ? 'Editar' : 'Personalizar'} "${obraSocial.nombre}"` : ''
   return (
-    <Modal open={!!obraSocial} onClose={onClose} title={obraSocial ? `Personalizar "${obraSocial.nombre}"` : ''} size="lg">
+    <Modal open={!!obraSocial} onClose={onClose} title={title} size="lg">
       {obraSocial && <ObraSocialEditForm key={obraSocial.id} obraSocial={obraSocial} onSaved={onSaved} />}
+    </Modal>
+  )
+}
+
+// Alta de una obra social que no está en el catálogo, solo para este laboratorio.
+function ObraSocialCreateForm({ onCreated }) {
+  const [form, setForm] = useState({ nombre: '', requisitosRegistro: '', requisitosEstudio: '', notas: '' })
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const nameId = useId()
+
+  function set(field, value) {
+    setForm((prev) => ({ ...prev, [field]: value }))
+  }
+
+  async function handleSave() {
+    setSaving(true)
+    setError('')
+    try {
+      const created = await createObraSocial({
+        nombre: form.nombre.trim(),
+        requisitosRegistro: form.requisitosRegistro.trim(),
+        requisitosEstudio: form.requisitosEstudio.trim(),
+        notas: form.notas.trim() || null,
+      })
+      onCreated(created)
+    } catch (err) {
+      setError(err.message || 'No se pudo guardar. Revisá tu conexión e intentá de nuevo.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <>
+      <p className="text-xs text-[var(--muted)]">
+        Se agrega solo para tu laboratorio y queda activa. Escribí todo lo que el asistente tiene que
+        pedirle al paciente: número de afiliado, token, fotos, fechas — se lo pasa completo.
+      </p>
+      <div className="mt-4 space-y-5">
+        <div>
+          <label htmlFor={nameId} className="mb-1.5 block text-xs font-medium text-[var(--muted)]">
+            Nombre de la obra social o prepaga
+          </label>
+          <input
+            id={nameId}
+            value={form.nombre}
+            onChange={(event) => set('nombre', event.target.value)}
+            placeholder="Ej: OSPRERA"
+            maxLength={120}
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-sm text-[var(--text-strong)] outline-none focus:border-[var(--accent)]"
+          />
+        </div>
+        <EditableField
+          label="Para autorizar y cargar la orden (qué pedirle al paciente)"
+          value={form.requisitosRegistro}
+          onChange={(v) => set('requisitosRegistro', v)}
+        />
+        <EditableField
+          label="El día del estudio (qué tiene que traer)"
+          value={form.requisitosEstudio}
+          onChange={(v) => set('requisitosEstudio', v)}
+        />
+        <EditableField
+          label="Notas (excepciones, coseguros, planes no habilitados — opcional)"
+          value={form.notas}
+          onChange={(v) => set('notas', v)}
+          rows={2}
+        />
+      </div>
+      {error && (
+        <p className="mt-4 text-sm text-red-400" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="mt-5 flex justify-end">
+        <Button
+          type="button"
+          onClick={handleSave}
+          disabled={saving || !form.nombre.trim() || !form.requisitosRegistro.trim() || !form.requisitosEstudio.trim()}
+          className="px-4 py-2.5 text-sm"
+        >
+          <Save size={16} />
+          {saving ? 'Guardando…' : 'Agregar obra social'}
+        </Button>
+      </div>
+    </>
+  )
+}
+
+export function ObraSocialCreateModal({ open, onClose, onCreated }) {
+  return (
+    <Modal open={open} onClose={onClose} title="Agregar obra social" size="lg">
+      {open && <ObraSocialCreateForm onCreated={onCreated} />}
     </Modal>
   )
 }

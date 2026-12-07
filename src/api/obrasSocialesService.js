@@ -22,6 +22,22 @@ export async function updateObraSocialTexto(obraSocialId, texto) {
   })
 }
 
+// POST /api/lab/obras-sociales { nombre, requisitosRegistro, requisitosEstudio, notas }
+// -> obra social propia de este laboratorio (no está en el catálogo)
+export async function createObraSocial(obraSocial) {
+  return apiFetch('/lab/obras-sociales', { method: 'POST', body: JSON.stringify(obraSocial) })
+}
+
+// DELETE /api/lab/obras-sociales/{id} -> propia: se borra; del catálogo: se oculta
+export async function deleteObraSocial(obraSocialId) {
+  return apiFetch(`/lab/obras-sociales/${obraSocialId}`, { method: 'DELETE' })
+}
+
+// POST /api/lab/obras-sociales/{id}/restore -> vuelve a mostrar una del catálogo que estaba oculta
+export async function restoreObraSocial(obraSocialId) {
+  return apiFetch(`/lab/obras-sociales/${obraSocialId}/restore`, { method: 'POST' })
+}
+
 // DELETE /api/lab/obras-sociales/{id}/texto -> vuelve a usar el texto del catálogo
 export async function resetObraSocialTexto(obraSocialId) {
   return apiFetch(`/lab/obras-sociales/${obraSocialId}/texto`, { method: 'DELETE' })

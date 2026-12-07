@@ -25,9 +25,10 @@ export function AtencionHumanaTutorial() {
         <p className="mt-1 text-xs text-[var(--muted)]">
           El paciente eligió esa opción en el flujo (o el asistente lo detectó solo). Si pidió algo
           concreto, el aviso lo dice (por ejemplo "Pidió: Retirar resultados"). El bot{' '}
-          <strong>deja de responderle automáticamente</strong> a partir de ese momento — hasta que
-          alguien del equipo toque "Tomar conversación" y le conteste a mano desde su WhatsApp
-          (celular o, si tenés Coexistence, la misma app de siempre).
+          <strong>deja de responderle automáticamente</strong> desde ese momento. Contestale desde
+          tu WhatsApp Business del celular (o tocá "Tomar conversación"): el bot se queda callado{' '}
+          <strong>45 minutos desde el último mensaje que le mandes</strong> y después vuelve a
+          responder solo. Si nadie lo toma, a las 24 horas el bot vuelve a atenderlo.
         </p>
       </div>
       <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3">
@@ -42,6 +43,11 @@ export function AtencionHumanaTutorial() {
         </p>
       </div>
       <p className="text-xs text-[var(--muted)]">
+        Lo mismo pasa con cualquier paciente: si le escribís vos desde el celular, el bot no se
+        mete en esa conversación por 45 minutos. Los pedidos para autorizar estudios con la obra
+        social están en <strong>Autorizaciones</strong>.
+      </p>
+      <p className="text-xs text-[var(--muted)]">
         Si no tenés WhatsApp Business abierto en el celular (número dedicado, sin Coexistence),
         respondele al paciente desde otro medio a tu alcance — el teléfono que aparece en cada
         aviso es el suyo.
@@ -55,12 +61,19 @@ export function AtencionHumanaTutorial() {
 // queda el texto genérico.
 const GENERIC_TOPIC = /hablar|persona|humano|humana|atenci[oó]n|operador|asesor|saludo/i
 
+// El backend serializa los enums en MAYÚSCULAS_CON_GUIONES ("RESULTS_REQUEST").
+// Antes se comparaba con "ResultsRequest" y nunca coincidía: los pedidos de
+// resultado se mostraban como "Pidió hablar con alguien".
+function isResultsRequest(conv) {
+  return conv.reason === 'RESULTS_REQUEST' || conv.reason === 'ResultsRequest'
+}
+
 function handoffLabel(conv) {
   const topic = (conv.topic || "").trim()
   if (topic && !GENERIC_TOPIC.test(topic)) {
     return "Pidió: " + topic.charAt(0).toUpperCase() + topic.slice(1)
   }
-  return conv.reason === "ResultsRequest" ? "Pidió su resultado" : "Pidió hablar con alguien"
+  return isResultsRequest(conv) ? "Pidió su resultado" : "Pidió hablar con alguien"
 }
 
 function timeAgo(isoString) {
@@ -129,24 +142,24 @@ export default function HandoffInbox() {
       ) : (
         <div className="space-y-3">
           {queue.map((conv) => {
-            const isResultsRequest = conv.reason === 'ResultsRequest'
+            const resultsRequest = isResultsRequest(conv)
             return (
               <Card key={conv.id} className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-start gap-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg)] text-[var(--accent)]">
-                    {isResultsRequest ? <FileText size={18} /> : <Headset size={18} />}
+                    {resultsRequest ? <FileText size={18} /> : <Headset size={18} />}
                   </div>
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-sm font-semibold text-[var(--text-strong)]">{conv.patientName}</p>
-                      <Badge variant={isResultsRequest ? 'gold' : 'neutral'}>
+                      <Badge variant={resultsRequest ? 'gold' : 'neutral'}>
                         {handoffLabel(conv)}
                       </Badge>
                     </div>
                     <p className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--muted)]">
                       <Phone size={12} /> {conv.phone}
                     </p>
-                    {isResultsRequest && conv.dni && (
+                    {resultsRequest && conv.dni && (
                       <p className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--muted)]">
                         <IdCard size={12} /> DNI {conv.dni}
                       </p>
@@ -161,7 +174,7 @@ export default function HandoffInbox() {
                   disabled={claimingId === conv.id}
                   onClick={() => handleClaim(conv.id)}
                 >
-                  {claimingId === conv.id ? 'Tomando…' : isResultsRequest ? 'Ya se lo envié' : 'Tomar conversación'}
+                  {claimingId === conv.id ? 'Tomando…' : resultsRequest ? 'Ya se lo envié' : 'Tomar conversación'}
                 </Button>
               </Card>
             )

@@ -45,6 +45,15 @@ Desde el 12 oct 2026 el formulario manual de credenciales (Phone Number ID / WAB
 
 Dic 2026: la lista previa arranca con un bloque **obligatorio** (verificación en dos pasos del Facebook + negocio verificado en Meta, con links directos en `META_LINKS` y un ejemplo de cómo se ve "Verificado"): sin eso Meta bloqueó un portfolio de prueba. El paso a paso está en 3 partes plegadas con "Ya lo hice" por paso; `ConnectPanel` muestra progreso en vivo con `startEmbeddedSignup(onProgress)` — Meta solo avisa al abrir y al terminar (y `current_step` al cancelar), no paso por paso. "Atención humana" muestra el tema concreto del pedido (`topic`, etiqueta INTENT de la IA) salvo que sea genérico.
 
+## Dic 2026 — pantallas nuevas
+
+- **Autorizaciones** (`LabAuthorizations.jsx`, /dashboard/autorizaciones, debajo de Atención humana, con contador en el menú y en el título de la pestaña): pedidos que arma la IA con los datos del paciente. Por cargar → Cargadas → Autorizadas (visibles 7 días). "Copiar datos" y link a wa.me.
+- **Indicaciones analíticas** (`LabIndicaciones.jsx`, /dashboard/indicaciones, debajo de Obras sociales): CRUD con interruptor. Atajo de flujo `indicaciones-analiticas` en `FLOW_LINK_TARGETS`.
+- **Obras sociales**: "Agregar obra social" (`ObraSocialCreateModal`), tacho para borrar (propias se eliminan, las del catálogo se ocultan → filtro "Borradas" con Restaurar). `EditableField` se exporta desde `ObraSocialEditModal.jsx`.
+- **Enums del backend en MAYÚSCULAS** (`RESULTS_REQUEST`, `PENDING`, `CLAIMED`, `RESOLVED`): comparar contra eso, no contra el nombre C#.
+- **Mantener sesión iniciada** (Login, activado por defecto): copia de la sesión en `localStorage` (`zero_saved_session`) que `restoreSavedSession()` (main.jsx) usa solo para arrancar una pestaña nueva; cada pestaña sigue con su sessionStorage propio.
+- Panel: la tarjeta de estado se apila en el celular (antes el texto quedaba en una columna de una palabra).
+
 ## UX / diseño
 
 Se hizo una revisión completa contra investigación de UX actual (Nielsen Norman, comparativas de ManyChat/Landbot/Typebot/Gallabox, guías de dashboards SaaS) el 28 sep 2026: la conclusión fue que la app **ya sigue bien la mayoría de las buenas prácticas** (semáforo de estado con CTA accionable en el Panel, ayuda progresiva detrás de botones "?", estados vacíos en todos los gráficos, un solo color de acento, grillas responsive). No hacer un rediseño visual grande sin que el dueño dé una dirección concreta (paleta, layout, qué pantalla puntual) — no hay pedido pendiente de eso, ya se le avisó y no pidió más por ahora.

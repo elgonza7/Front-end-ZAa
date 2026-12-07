@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
-import { Headset, ArrowRight, CheckCircle2, AlertTriangle, XCircle } from 'lucide-react'
+import { Headset, ArrowRight, CheckCircle2, AlertTriangle, XCircle, ClipboardCheck } from 'lucide-react'
 import LabLayout from '../components/layout/LabLayout.jsx'
 import Card from '../components/ui/Card.jsx'
 import PageLoader from '../components/ui/PageLoader.jsx'
@@ -12,6 +12,7 @@ import Button from '../components/ui/Button.jsx'
 import HelpButton from '../components/ui/HelpButton.jsx'
 import { getLabProfile, toggleBot, getTokenUsageHistory, getFaqRanking, getPatientsPerDay, getMessagesByHour } from '../api/labService.js'
 import { getHandoffQueue } from '../api/handoffService.js'
+import { getAuthorizations, AUTH_STATUS } from '../api/authorizationsService.js'
 import { getConnection } from '../api/whatsappService.js'
 import { AVG_TOKENS_PER_INTERACTION_ESTIMATE } from '../lib/pricing.js'
 
@@ -140,6 +141,7 @@ export default function LabDashboard() {
   const [patientsPerDay, setPatientsPerDay] = useState([])
   const [messagesByHour, setMessagesByHour] = useState([])
   const [handoffQueue, setHandoffQueue] = useState([])
+  const [pendingAuthorizations, setPendingAuthorizations] = useState(0)
   const [whatsappConnected, setWhatsappConnected] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -165,6 +167,11 @@ export default function LabDashboard() {
       })
       .catch((err) => setError(err.message || 'No se pudo cargar el panel del laboratorio.'))
       .finally(() => setLoading(false))
+
+    // Aparte del Promise.all: si esto falla, el panel se muestra igual.
+    getAuthorizations()
+      .then((items) => setPendingAuthorizations(items.filter((a) => a.status === AUTH_STATUS.pending).length))
+      .catch(() => {})
   }, [])
 
   async function handleToggleBot(next) {
@@ -218,27 +225,37 @@ export default function LabDashboard() {
           const style = STATUS_STYLE[status.level]
           const Icon = status.icon
           return (
-            <Card className={`flex items-center gap-3.5 border p-4 ${style.border} ${style.bg}`}>
-              <Icon size={26} className={`shrink-0 ${style.iconColor}`} />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-[var(--text-strong)]">{status.title}</p>
-                <p className="text-xs text-[var(--muted)]">{status.detail}</p>
+            // En el celular el botón y la etiqueta bajan a su propia fila: antes
+            // los cuatro elementos compartían una sola fila y el texto quedaba
+            // aplastado en una columna de una palabra por renglón.
+            <Card className={`flex flex-col gap-3 border p-4 sm:flex-row sm:items-center sm:gap-3.5 ${style.border} ${style.bg}`}>
+              <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                <Icon size={26} className={`shrink-0 ${style.iconColor}`} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-[var(--text-strong)]">{status.title}</p>
+                  <p className="text-xs text-[var(--muted)]">{status.detail}</p>
+                </div>
               </div>
-              {status.cta && (
-                <Button as={Link} to={status.cta.to} variant="outline" className="ml-auto shrink-0 px-3.5 py-2 text-xs">
-                  {status.cta.label}
-                  <ArrowRight size={13} />
-                </Button>
-              )}
-              <Badge variant={style.badge} className={`shrink-0 ${status.cta ? '' : 'ml-auto'}`}>
-                {status.level === 'success' ? 'OK' : status.level === 'warning' ? 'Atención' : 'Caído'}
-              </Badge>
+              <div className="flex items-center justify-between gap-2 sm:justify-end">
+                {status.cta ? (
+                  <Button as={Link} to={status.cta.to} variant="outline" className="shrink-0 px-3.5 py-2 text-xs">
+                    {status.cta.label}
+                    <ArrowRight size={13} />
+                  </Button>
+                ) : (
+                  <span />
+                )}
+                <Badge variant={style.badge} className="shrink-0">
+                  {status.level === 'success' ? 'OK' : status.level === 'warning' ? 'Atención' : 'Caído'}
+                </Badge>
+              </div>
             </Card>
           )
         })()}
 
         {handoffQueue.length > 0 && (() => {
-          const humanCount = handoffQueue.filter((t) => t.reason !== 'ResultsRequest').length
+          // El backend manda "RESULTS_REQUEST" (enums en mayúsculas).
+          const humanCount = handoffQueue.filter((t) => t.reason !== 'RESULTS_REQUEST' && t.reason !== 'ResultsRequest').length
           const resultsCount = handoffQueue.length - humanCount
           const parts = []
           if (humanCount > 0) parts.push(humanCount === 1 ? '1 paciente pidió hablar con alguien' : `${humanCount} pacientes pidieron hablar con alguien`)
@@ -271,6 +288,30 @@ export default function LabDashboard() {
             </Card>
           )
         })()}
+
+        {pendingAuthorizations > 0 && (
+          <Card className="flex flex-col items-start gap-3 border-sky-400/40 bg-gradient-to-r from-sky-400/10 to-transparent p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sky-400/15 text-sky-300">
+                <ClipboardCheck size={18} />
+              </span>
+              <div>
+                <p className="text-sm font-semibold text-[var(--text-strong)]">
+                  {pendingAuthorizations === 1
+                    ? '1 orden para cargar y autorizar'
+                    : `${pendingAuthorizations} órdenes para cargar y autorizar`}
+                </p>
+                <p className="text-xs text-[var(--muted)]">
+                  El asistente ya juntó los datos del paciente (obra social, afiliado, token).
+                </p>
+              </div>
+            </div>
+            <Button as={Link} to="/dashboard/autorizaciones" className="shrink-0 px-4 py-2 text-xs">
+              Ver autorizaciones
+              <ArrowRight size={14} />
+            </Button>
+          </Card>
+        )}
 
         {/* KPIs */}
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">

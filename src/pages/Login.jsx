@@ -1,24 +1,33 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { LogIn } from 'lucide-react'
 import Card from '../components/ui/Card.jsx'
 import Button from '../components/ui/Button.jsx'
 import Logo from '../components/ui/Logo.jsx'
 import { login } from '../api/authService.js'
+import { getAuthToken, getAuthRole } from '../api/client.js'
 
 export default function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  // Por defecto activado: el equipo del laboratorio usa siempre la misma
+  // computadora y pidió no tener que volver a entrar a cada rato.
+  const [remember, setRemember] = useState(true)
   const navigate = useNavigate()
+
+  // Sesión guardada ("Mantener sesión iniciada"): directo al panel.
+  if (getAuthToken() && getAuthRole()) {
+    return <Navigate to={getAuthRole() === 'admin' ? '/admin' : '/dashboard'} replace />
+  }
 
   async function handleSubmit(event) {
     event.preventDefault()
     setLoading(true)
     setError('')
     try {
-      const { role, mustChangePassword } = await login(email, password)
+      const { role, mustChangePassword } = await login(email, password, remember)
       navigate(mustChangePassword ? '/cambiar-password' : role === 'admin' ? '/admin' : '/dashboard')
     } catch (err) {
       setError(err.message || 'No se pudo iniciar sesión.')
@@ -67,6 +76,22 @@ export default function Login() {
               className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-sm text-[var(--text-strong)] placeholder:text-[var(--muted)]/60 outline-none focus:border-[var(--accent)]"
             />
           </div>
+
+          <label htmlFor="login-recordar" className="flex cursor-pointer items-start gap-2.5 text-sm text-[var(--text)]">
+            <input
+              id="login-recordar"
+              type="checkbox"
+              checked={remember}
+              onChange={(event) => setRemember(event.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
+            />
+            <span>
+              Mantener sesión iniciada
+              <span className="block text-xs text-[var(--muted)]">
+                Hasta 30 días en esta computadora. No lo marques en una compu compartida.
+              </span>
+            </span>
+          </label>
 
           {error && <p className="text-sm text-red-400">{error}</p>}
 
