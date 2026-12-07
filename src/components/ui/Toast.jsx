@@ -50,7 +50,7 @@ export function ToastProvider({ children }) {
           <div
             key={id}
             role={variant === 'error' ? 'alert' : 'status'}
-            className={`pointer-events-auto flex items-start gap-2.5 rounded-xl border bg-[var(--surface)] px-4 py-3 text-sm text-[var(--text-strong)] shadow-xl ${
+            className={`toast-in pointer-events-auto flex items-start gap-2.5 rounded-xl border bg-[var(--surface)] px-4 py-3 text-sm text-[var(--text-strong)] shadow-xl ${
               variant === 'error' ? 'border-red-500/50' : 'border-emerald-500/40'
             }`}
           >

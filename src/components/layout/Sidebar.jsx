@@ -1,8 +1,19 @@
+import { useState } from 'react'
 import { NavLink, Link } from 'react-router-dom'
 import { X } from 'lucide-react'
 import Logo from '../ui/Logo.jsx'
 
+// Cada pantalla vuelve a montar el menú: la entrada escalonada solo se hace
+// la primera vez (al abrir el panel), si no se repetiría en cada clic.
+let navAlreadyAnimated = false
+
 export default function Sidebar({ items, open, onClose }) {
+  const [animateNav] = useState(() => {
+    const first = !navAlreadyAnimated
+    navAlreadyAnimated = true
+    return first
+  })
+
   return (
     <>
       {open && (
@@ -33,13 +44,14 @@ export default function Sidebar({ items, open, onClose }) {
         </div>
 
         <nav className="flex-1 space-y-1 px-3">
-          {items.map(({ label, to, icon: Icon, badge }) => (
+          {items.map(({ label, to, icon: Icon, badge }, index) => (
             <NavLink
               key={to}
               to={to}
               end
+              style={animateNav ? { animationDelay: `${index * 30}ms` } : undefined}
               className={({ isActive }) =>
-                `flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium transition-colors ${
+                `nav-item ${animateNav ? 'nav-in' : ''} flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium transition-colors ${
                   isActive
                     ? 'bg-gradient-to-r from-[var(--accent)]/20 to-transparent text-[var(--accent)] border border-[var(--accent)]/30'
                     : 'text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--text-strong)] border border-transparent'

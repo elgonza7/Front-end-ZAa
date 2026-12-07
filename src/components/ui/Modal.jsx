@@ -26,12 +26,12 @@ export default function Modal({ open, onClose, title, children, size = 'md' }) {
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
-      <div className="absolute inset-0 bg-black/70" onClick={onClose} aria-hidden="true" />
+      <div className="modal-backdrop absolute inset-0 bg-black/70" onClick={onClose} aria-hidden="true" />
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`relative flex max-h-[85vh] w-full ${MAX_WIDTH[size] ?? MAX_WIDTH.md} flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-2xl`}
+        className={`modal-pop relative flex max-h-[85vh] w-full ${MAX_WIDTH[size] ?? MAX_WIDTH.md} flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-2xl`}
       >
         <div className="flex shrink-0 items-center justify-between">
           <h2 className="text-base font-semibold text-[var(--text-strong)]">{title}</h2>

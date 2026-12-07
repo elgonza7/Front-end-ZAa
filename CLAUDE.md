@@ -52,6 +52,7 @@ Dic 2026: la lista previa arranca con un bloque **obligatorio** (verificación e
 - **Obras sociales**: "Agregar obra social" (`ObraSocialCreateModal`), tacho para borrar (propias se eliminan, las del catálogo se ocultan → filtro "Borradas" con Restaurar). `EditableField` se exporta desde `ObraSocialEditModal.jsx`.
 - **Enums del backend en MAYÚSCULAS** (`RESULTS_REQUEST`, `PENDING`, `CLAIMED`, `RESOLVED`): comparar contra eso, no contra el nombre C#.
 - **Mantener sesión iniciada** (Login, activado por defecto): copia de la sesión en `localStorage` (`zero_saved_session`) que `restoreSavedSession()` (main.jsx) usa solo para arrancar una pestaña nueva; cada pestaña sigue con su sessionStorage propio.
+- Animaciones extra (dic 2026, pedido del dueño): `.modal-backdrop`/`.modal-pop` en `Modal`, `.toast-in` en los avisos, `.press` en `Button` (se hunde al tocar), menú lateral escalonado solo la primera vez por sesión (`navAlreadyAnimated` en `Sidebar.jsx`, porque cada pantalla vuelve a montar el menú). Todas respetan prefers-reduced-motion.
 - Panel: la tarjeta de estado se apila en el celular (antes el texto quedaba en una columna de una palabra).
 
 ## UX / diseño
