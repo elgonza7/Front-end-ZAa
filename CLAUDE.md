@@ -55,6 +55,7 @@ Dic 2026: la lista previa arranca con un bloque **obligatorio** (verificación e
 - Animaciones extra (dic 2026, pedido del dueño): `.modal-backdrop`/`.modal-pop` en `Modal`, `.toast-in` en los avisos, `.press` en `Button` (se hunde al tocar), menú lateral escalonado solo la primera vez por sesión (`navAlreadyAnimated` en `Sidebar.jsx`, porque cada pantalla vuelve a montar el menú). Todas respetan prefers-reduced-motion.
 - **Pacientes** (`LabPatients.jsx`, /dashboard/pacientes, debajo de Autorizaciones): `GET /lab/patients` arma una fila por conversación con lo que ya se guarda (message_logs + handoff_tickets: nombre completo y DNI de los pedidos, si no el nombre de perfil). Búsqueda por nombre/DNI/teléfono, filtro de obra social y fechas (último contacto), descarga CSV para Excel. No hay entidad Paciente propia.
 - Panel: la tarjeta de estado se apila en el celular (antes el texto quedaba en una columna de una palabra).
+- **9 dic 2026**: Configuración tiene "Horarios, feriados e información importante" (`informacionImportante`, va al prompt con prioridad). Autorizaciones muestra nacimiento/mail/teléfono y el modal "Avisar al paciente" (se abre solo al marcar Autorizada): texto editable con las indicaciones previas; "Enviar por WhatsApp" si el paciente escribió en las últimas 24 h, si no "Abrir en WhatsApp" (wa.me con el texto).
 
 ## UX / diseño
 

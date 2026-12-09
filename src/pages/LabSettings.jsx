@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Save, Upload, FileText, Trash2, Link as LinkIcon, ShieldCheck, Stethoscope, ArrowRight } from 'lucide-react'
+import { Save, Upload, FileText, Trash2, Link as LinkIcon, ShieldCheck, Stethoscope, ArrowRight, CalendarClock } from 'lucide-react'
 import LabLayout from '../components/layout/LabLayout.jsx'
 import Card from '../components/ui/Card.jsx'
 import Badge from '../components/ui/Badge.jsx'
@@ -20,6 +20,13 @@ import {
   uploadKnowledgeDoc,
 } from '../api/labService.js'
 import { DELIVERY_METHODS } from '../lib/deliveryMethods.js'
+
+const PLACEHOLDER_INFO = `Ejemplo:
+Horario de extracciones: lunes a viernes de 7:00 a 10:30. Sábados de 8:00 a 10:00.
+Atención administrativa: lunes a viernes de 7:00 a 13:00 y de 17:00 a 20:00.
+Feriados: cerrado. Si el viernes es feriado, el lunes abrimos a las 8:00.
+Fin de semana largo del 20/12: no abrimos el sábado.
+Entrega de resultados: rutina en 24-48 hs; hormonas entre 48 y 72 hs, a veces hasta una semana; cultivos 3 a 5 días.`
 
 export default function LabSettings() {
   const [form, setForm] = useState(null)
@@ -91,6 +98,7 @@ export default function LabSettings() {
         handoffNotifyEmailAddress: form.handoffNotifyEmailAddress,
         resultsDeliveryMethod: form.resultsDeliveryMethod,
         resultsPortalUrl: form.resultsPortalUrl,
+        informacionImportante: form.informacionImportante ?? '',
       })
       setForm(updated)
       toast.success('Cambios guardados')
@@ -231,6 +239,34 @@ export default function LabSettings() {
               </p>
             </div>
           </div>
+        </Card>
+
+        <Card className="p-6">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--text-strong)]">
+            <CalendarClock size={16} className="text-[var(--accent)]" />
+            Horarios, feriados e información importante
+          </h2>
+          <p className="mt-1 text-xs text-[var(--muted)]">
+            Escribí acá, con tus palabras y con todo el detalle que haga falta, los horarios de atención y
+            cualquier cosa específica de tu laboratorio. El asistente lo usa <strong>antes que cualquier
+            otra información</strong> y no inventa nada que no esté cargado. Actualizalo cuando haya un
+            feriado o un fin de semana largo.
+          </p>
+          <label htmlFor="lab-settings-info-importante" className="sr-only">
+            Horarios, feriados e información importante
+          </label>
+          <textarea
+            id="lab-settings-info-importante"
+            rows={10}
+            maxLength={6000}
+            value={form.informacionImportante ?? ''}
+            onChange={(event) => set('informacionImportante', event.target.value)}
+            placeholder={PLACEHOLDER_INFO}
+            className="mt-4 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--text-strong)] outline-none placeholder:text-[var(--muted)]/60 focus:border-[var(--accent)]"
+          />
+          <p className="mt-1 text-right text-xs text-[var(--muted)]">
+            {(form.informacionImportante ?? '').length} / 6000
+          </p>
         </Card>
 
         <Card className="p-6 opacity-60">

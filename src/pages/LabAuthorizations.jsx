@@ -11,7 +11,11 @@ import {
   Upload,
   Undo2,
   MessageCircle,
+  Cake,
+  Mail,
+  Send,
 } from 'lucide-react'
+import Modal from '../components/ui/Modal.jsx'
 import LabLayout from '../components/layout/LabLayout.jsx'
 import Card from '../components/ui/Card.jsx'
 import Badge from '../components/ui/Badge.jsx'
@@ -21,7 +25,13 @@ import PageLoader from '../components/ui/PageLoader.jsx'
 import ErrorState from '../components/ui/ErrorState.jsx'
 import { useToast } from '../lib/toastContext.js'
 import { useVisiblePolling } from '../lib/useVisiblePolling.js'
-import { getAuthorizations, updateAuthorizationStatus, AUTH_STATUS } from '../api/authorizationsService.js'
+import {
+  getAuthorizations,
+  updateAuthorizationStatus,
+  getAuthorizationMessage,
+  sendAuthorizationMessage,
+  AUTH_STATUS,
+} from '../api/authorizationsService.js'
 
 const POLL_MS = 45_000
 
@@ -36,9 +46,9 @@ export function AutorizacionesTutorial() {
     <>
       <p>
         Cuando un paciente quiere hacerse un estudio con su obra social, el asistente le pide{' '}
-        <strong>todos los datos que pide esa cobertura</strong> (nombre, DNI, número de afiliado,
-        token, fotos, fecha probable — lo que tengas cargado en Obras sociales). Cuando los tiene
-        todos, el pedido aparece acá.
+        la <strong>foto de la orden</strong>, nombre y apellido, DNI, fecha de nacimiento, mail,
+        teléfono y <strong>todos los datos que pide esa cobertura</strong> (número de afiliado, token,
+        etc. — lo que tengas cargado en Obras sociales). Cuando los tiene, el pedido aparece acá.
       </p>
       <p>
         Las fotos (orden médica, credencial) <strong>no se ven acá</strong>: las tenés en el chat de ese
@@ -59,8 +69,14 @@ export function AutorizacionesTutorial() {
         </li>
       </ul>
       <p>
-        El asistente <strong>sigue respondiendo</strong> al paciente mientras tanto. Avisale vos por
-        WhatsApp cuando esté autorizada.
+        El asistente <strong>sigue respondiendo</strong> al paciente mientras tanto. Al marcarla como
+        autorizada se abre <strong>"Avisar al paciente"</strong>: un mensaje listo (que podés editar) con
+        la autorización y las <strong>indicaciones previas</strong> de sus estudios, sacadas de
+        Indicaciones analíticas.
+      </p>
+      <p>
+        WhatsApp solo deja mandarlo desde el sistema si el paciente escribió en las últimas 24 horas. Si
+        pasó más tiempo, el botón lo abre en tu WhatsApp con el texto ya escrito.
       </p>
     </>
   )
@@ -82,6 +98,9 @@ function copyText(item) {
     item.dni && `DNI: ${item.dni}`,
     item.obraSocial && `Obra social: ${item.obraSocial}`,
     item.numeroAfiliado && `N° de afiliado: ${item.numeroAfiliado}`,
+    item.fechaNacimiento && `Fecha de nacimiento: ${item.fechaNacimiento}`,
+    item.email && `Mail: ${item.email}`,
+    item.telefonoContacto && `Teléfono de contacto: ${item.telefonoContacto}`,
     item.detalle && `Detalle: ${item.detalle}`,
     `Teléfono: ${item.phone}`,
   ]
@@ -102,12 +121,112 @@ function Field({ icon: Icon, label, value }) {
   )
 }
 
+function NotifyModal({ item, onClose }) {
+  const [text, setText] = useState('')
+  const [canSend, setCanSend] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [sending, setSending] = useState(false)
+  const toast = useToast()
+
+  useEffect(() => {
+    let cancelled = false
+    getAuthorizationMessage(item.id)
+      .then((data) => {
+        if (cancelled) return
+        setText(data.text)
+        setCanSend(data.canSendFromPanel)
+      })
+      .catch((err) => !cancelled && toast.error(err.message || 'No se pudo armar el mensaje.'))
+      .finally(() => !cancelled && setLoading(false))
+    return () => {
+      cancelled = true
+    }
+  }, [item.id, toast])
+
+  async function handleSend() {
+    setSending(true)
+    try {
+      await sendAuthorizationMessage(item.id, text)
+      toast.success('Mensaje enviado al paciente')
+      onClose()
+    } catch (err) {
+      toast.error(err.message || 'No se pudo enviar. Probá abrirlo en WhatsApp.')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  async function handleCopy() {
+    try {
+      await navigator.clipboard.writeText(text)
+      toast.success('Mensaje copiado')
+    } catch {
+      toast.error('No se pudo copiar. Seleccioná el texto a mano.')
+    }
+  }
+
+  const waLink = `https://wa.me/${item.phone}?text=${encodeURIComponent(text)}`
+
+  return (
+    <Modal open onClose={onClose} title={`Avisar a ${item.patientName}`} size="lg">
+      {loading ? (
+        <PageLoader />
+      ) : (
+        <div className="space-y-3">
+          <p className="text-xs text-[var(--muted)]">
+            Revisalo y editalo si hace falta. Las indicaciones salen de <strong>Indicaciones analíticas</strong>{' '}
+            según los estudios del pedido.
+          </p>
+          <label htmlFor="auth-notify-text" className="sr-only">
+            Mensaje para el paciente
+          </label>
+          <textarea
+            id="auth-notify-text"
+            rows={12}
+            maxLength={4000}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--text-strong)] outline-none focus:border-[var(--accent)]"
+          />
+          {!canSend && (
+            <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-[var(--text)]">
+              El paciente no escribió en las últimas 24 horas: WhatsApp no deja mandarlo desde el sistema.
+              Abrilo en tu WhatsApp — el texto ya va escrito.
+            </p>
+          )}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="outline" className="px-3 py-2 text-xs" onClick={handleCopy}>
+              <Copy size={13} /> Copiar
+            </Button>
+            {canSend ? (
+              <Button className="px-3 py-2 text-xs" disabled={sending || text.trim() === ''} onClick={handleSend}>
+                <Send size={13} /> {sending ? 'Enviando…' : 'Enviar por WhatsApp'}
+              </Button>
+            ) : (
+              <a
+                href={waLink}
+                target="_blank"
+                rel="noreferrer"
+                onClick={onClose}
+                className="press inline-flex items-center gap-1.5 rounded-xl border border-[var(--text-strong)]/10 bg-gradient-to-r from-[var(--accent)] to-[#FCEABB] px-3 py-2 text-xs font-semibold text-black hover:brightness-105"
+              >
+                <MessageCircle size={13} /> Abrir en WhatsApp
+              </a>
+            )}
+          </div>
+        </div>
+      )}
+    </Modal>
+  )
+}
+
 export default function LabAuthorizations() {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [tab, setTab] = useState(AUTH_STATUS.pending)
   const [busyId, setBusyId] = useState(null)
+  const [notifyItem, setNotifyItem] = useState(null)
   const toast = useToast()
 
   const fetchItems = useCallback(() => {
@@ -135,6 +254,7 @@ export default function LabAuthorizations() {
       const updated = await updateAuthorizationStatus(item.id, status)
       setItems((prev) => prev.map((i) => (i.id === updated.id ? updated : i)))
       toast.success(message)
+      if (status === AUTH_STATUS.done) setNotifyItem(updated)
     } catch (err) {
       toast.error(err.message || 'No se pudo actualizar. Intentá de nuevo.')
     } finally {
@@ -232,6 +352,9 @@ export default function LabAuthorizations() {
                     <Field icon={Stethoscope} label="Obra social" value={item.obraSocial} />
                     <Field icon={Hash} label="N° de afiliado" value={item.numeroAfiliado} />
                     <Field icon={IdCard} label="DNI" value={item.dni} />
+                    <Field icon={Cake} label="Nacimiento" value={item.fechaNacimiento} />
+                    <Field icon={Mail} label="Mail" value={item.email} />
+                    <Field icon={Phone} label="Teléfono de contacto" value={item.telefonoContacto} />
                     <Field icon={FileText} label="Detalle" value={item.detalle} />
                   </div>
 
@@ -243,6 +366,11 @@ export default function LabAuthorizations() {
                     <Button variant="outline" className="px-3 py-2 text-xs" onClick={() => handleCopy(item)}>
                       <Copy size={13} /> Copiar datos
                     </Button>
+                    {item.status !== AUTH_STATUS.pending && (
+                      <Button variant="outline" className="px-3 py-2 text-xs" onClick={() => setNotifyItem(item)}>
+                        <Send size={13} /> Avisar al paciente
+                      </Button>
+                    )}
                     {item.status === AUTH_STATUS.pending && (
                       <Button
                         className="px-3 py-2 text-xs"
@@ -257,7 +385,7 @@ export default function LabAuthorizations() {
                         <Button
                           className="px-3 py-2 text-xs"
                           disabled={busyId === item.id}
-                          onClick={() => changeStatus(item, AUTH_STATUS.done, 'Marcada como autorizada. Avisale al paciente por WhatsApp.')}
+                          onClick={() => changeStatus(item, AUTH_STATUS.done, 'Marcada como autorizada')}
                         >
                           <ClipboardCheck size={13} /> Autorizada
                         </Button>
@@ -288,6 +416,7 @@ export default function LabAuthorizations() {
           )}
         </div>
       )}
+      {notifyItem && <NotifyModal key={notifyItem.id} item={notifyItem} onClose={() => setNotifyItem(null)} />}
     </LabLayout>
   )
 }

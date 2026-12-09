@@ -18,3 +18,16 @@ export async function getAuthorizations() {
 export async function updateAuthorizationStatus(id, status) {
   return apiFetch(`/lab/authorizations/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) })
 }
+
+// GET /api/lab/authorizations/{id}/message -> { text, canSendFromPanel }
+// Mensaje sugerido para avisarle al paciente (estado de la orden + las
+// indicaciones previas de sus estudios). canSendFromPanel = false cuando
+// pasaron más de 24 h desde el último mensaje del paciente (regla de WhatsApp).
+export async function getAuthorizationMessage(id) {
+  return apiFetch(`/lab/authorizations/${id}/message`)
+}
+
+// POST /api/lab/authorizations/{id}/notify { text }
+export async function sendAuthorizationMessage(id, text) {
+  return apiFetch(`/lab/authorizations/${id}/notify`, { method: 'POST', body: JSON.stringify({ text }) })
+}
