@@ -14,8 +14,11 @@ import {
   Cake,
   Mail,
   Send,
+  KeyRound,
 } from 'lucide-react'
-import Modal from '../components/ui/Modal.jsx'
+import NotifyModal from '../components/authorizations/NotifyModal.jsx'
+import Field from '../components/authorizations/AuthField.jsx'
+import { timeAgo } from '../lib/timeAgo.js'
 import LabLayout from '../components/layout/LabLayout.jsx'
 import Card from '../components/ui/Card.jsx'
 import Badge from '../components/ui/Badge.jsx'
@@ -25,13 +28,8 @@ import PageLoader from '../components/ui/PageLoader.jsx'
 import ErrorState from '../components/ui/ErrorState.jsx'
 import { useToast } from '../lib/toastContext.js'
 import { useVisiblePolling } from '../lib/useVisiblePolling.js'
-import {
-  getAuthorizations,
-  updateAuthorizationStatus,
-  getAuthorizationMessage,
-  sendAuthorizationMessage,
-  AUTH_STATUS,
-} from '../api/authorizationsService.js'
+import { Link } from 'react-router-dom'
+import { getAuthorizations, updateAuthorizationStatus, AUTH_STATUS } from '../api/authorizationsService.js'
 
 const POLL_MS = 45_000
 
@@ -61,8 +59,10 @@ export function AutorizacionesTutorial() {
           "Ya la cargué".
         </li>
         <li>
-          <strong>Cargadas:</strong> estás esperando la respuesta de la obra social. Cuando la
-          autoricen, tocá "Autorizada".
+          <strong>Cargadas:</strong> al tocar "Ya la cargué" se abre el aviso con las indicaciones previas
+          para mandarle al paciente. Si la obra social <strong>pide token</strong> (se marca en Obras
+          sociales), la orden pasa a la pantalla <strong>Tokens</strong> y el aviso le pide el token.
+          Cuando la autoricen, tocá "Autorizada".
         </li>
         <li>
           <strong>Autorizadas:</strong> quedan visibles 7 días por si necesitás revisarlas.
@@ -82,16 +82,6 @@ export function AutorizacionesTutorial() {
   )
 }
 
-function timeAgo(isoString) {
-  const minutes = Math.max(0, Math.round((Date.now() - new Date(isoString).getTime()) / 60000))
-  if (minutes < 1) return 'recién'
-  if (minutes < 60) return `hace ${minutes} min`
-  const hours = Math.round(minutes / 60)
-  if (hours < 24) return `hace ${hours} h`
-  const days = Math.round(hours / 24)
-  return days === 1 ? 'hace 1 día' : `hace ${days} días`
-}
-
 function copyText(item) {
   return [
     `Paciente: ${item.patientName}`,
@@ -106,118 +96,6 @@ function copyText(item) {
   ]
     .filter(Boolean)
     .join('\n')
-}
-
-function Field({ icon: Icon, label, value }) {
-  if (!value) return null
-  return (
-    <p className="flex items-start gap-1.5 text-sm text-[var(--text)]">
-      <Icon size={14} className="mt-0.5 shrink-0 text-[var(--accent)]" />
-      <span>
-        <span className="text-[var(--muted)]">{label}:</span>{' '}
-        <span className="font-medium text-[var(--text-strong)]">{value}</span>
-      </span>
-    </p>
-  )
-}
-
-function NotifyModal({ item, onClose }) {
-  const [text, setText] = useState('')
-  const [canSend, setCanSend] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const [sending, setSending] = useState(false)
-  const toast = useToast()
-
-  useEffect(() => {
-    let cancelled = false
-    getAuthorizationMessage(item.id)
-      .then((data) => {
-        if (cancelled) return
-        setText(data.text)
-        setCanSend(data.canSendFromPanel)
-      })
-      .catch((err) => !cancelled && toast.error(err.message || 'No se pudo armar el mensaje.'))
-      .finally(() => !cancelled && setLoading(false))
-    return () => {
-      cancelled = true
-    }
-  }, [item.id, toast])
-
-  async function handleSend() {
-    setSending(true)
-    try {
-      await sendAuthorizationMessage(item.id, text)
-      toast.success('Mensaje enviado al paciente')
-      onClose()
-    } catch (err) {
-      toast.error(err.message || 'No se pudo enviar. Probá abrirlo en WhatsApp.')
-    } finally {
-      setSending(false)
-    }
-  }
-
-  async function handleCopy() {
-    try {
-      await navigator.clipboard.writeText(text)
-      toast.success('Mensaje copiado')
-    } catch {
-      toast.error('No se pudo copiar. Seleccioná el texto a mano.')
-    }
-  }
-
-  const waLink = `https://wa.me/${item.phone}?text=${encodeURIComponent(text)}`
-
-  return (
-    <Modal open onClose={onClose} title={`Avisar a ${item.patientName}`} size="lg">
-      {loading ? (
-        <PageLoader />
-      ) : (
-        <div className="space-y-3">
-          <p className="text-xs text-[var(--muted)]">
-            Revisalo y editalo si hace falta. Las indicaciones salen de <strong>Indicaciones analíticas</strong>{' '}
-            según los estudios del pedido.
-          </p>
-          <label htmlFor="auth-notify-text" className="sr-only">
-            Mensaje para el paciente
-          </label>
-          <textarea
-            id="auth-notify-text"
-            rows={12}
-            maxLength={4000}
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--text-strong)] outline-none focus:border-[var(--accent)]"
-          />
-          {!canSend && (
-            <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-[var(--text)]">
-              El paciente no escribió en las últimas 24 horas: WhatsApp no deja mandarlo desde el sistema.
-              Abrilo en tu WhatsApp — el texto ya va escrito.
-            </p>
-          )}
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="outline" className="px-3 py-2 text-xs" onClick={handleCopy}>
-              <Copy size={13} /> Copiar
-            </Button>
-            {canSend ? (
-              <Button className="px-3 py-2 text-xs" disabled={sending || text.trim() === ''} onClick={handleSend}>
-                <Send size={13} /> {sending ? 'Enviando…' : 'Enviar por WhatsApp'}
-              </Button>
-            ) : (
-              <a
-                href={waLink}
-                target="_blank"
-                rel="noreferrer"
-                onClick={onClose}
-                className="press inline-flex items-center gap-1.5 rounded-xl border border-[var(--text-strong)]/10 bg-gradient-to-r from-[var(--accent)] to-[#FCEABB] px-3 py-2 text-xs font-semibold text-black hover:brightness-105"
-              >
-                <MessageCircle size={13} /> Abrir en WhatsApp
-              </a>
-            )}
-          </div>
-        </div>
-      )}
-    </Modal>
-  )
 }
 
 export default function LabAuthorizations() {
@@ -248,13 +126,21 @@ export default function LabAuthorizations() {
     fetchItems()
   }
 
-  async function changeStatus(item, status, message) {
+  async function changeStatus(item, status, message, extra) {
     setBusyId(item.id)
     try {
-      const updated = await updateAuthorizationStatus(item.id, status)
+      const updated = await updateAuthorizationStatus(item.id, status, extra)
       setItems((prev) => prev.map((i) => (i.id === updated.id ? updated : i)))
-      toast.success(message)
-      if (status === AUTH_STATUS.done) setNotifyItem(updated)
+      if (updated.esperandoToken && !item.esperandoToken) {
+        toast.success('Cargada. Esta obra social pide token: pasó a "Tokens".')
+      } else {
+        toast.success(message)
+      }
+      // "Ya la cargué" y "Autorizada" abren el aviso al paciente: pedirle el
+      // token, o mandarle las indicaciones previas.
+      if (status === AUTH_STATUS.done || (status === AUTH_STATUS.loaded && item.status === AUTH_STATUS.pending)) {
+        setNotifyItem(updated)
+      }
     } catch (err) {
       toast.error(err.message || 'No se pudo actualizar. Intentá de nuevo.')
     } finally {
@@ -271,8 +157,11 @@ export default function LabAuthorizations() {
     }
   }
 
-  const counts = Object.fromEntries(TABS.map((t) => [t.id, items.filter((i) => i.status === t.id).length]))
-  const visible = items.filter((i) => i.status === tab)
+  // Las que esperan token tienen su propia pantalla ("Tokens").
+  const listed = items.filter((i) => !i.esperandoToken)
+  const counts = Object.fromEntries(TABS.map((t) => [t.id, listed.filter((i) => i.status === t.id).length]))
+  const visible = listed.filter((i) => i.status === tab)
+  const waitingTokens = items.length - listed.length
 
   return (
     <LabLayout
@@ -290,6 +179,15 @@ export default function LabAuthorizations() {
         <ErrorState message={error} onRetry={retry} />
       ) : (
         <div className="space-y-5">
+          {waitingTokens > 0 && (
+            <Link
+              to="/dashboard/tokens"
+              className="flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-sm text-[var(--text-strong)] hover:border-amber-400"
+            >
+              <KeyRound size={15} className="text-amber-400" />
+              {waitingTokens === 1 ? '1 orden espera el token del paciente' : `${waitingTokens} órdenes esperan el token del paciente`} → ver Tokens
+            </Link>
+          )}
           <div className="flex flex-wrap gap-2">
             {TABS.map((option) => (
               <button
@@ -388,6 +286,14 @@ export default function LabAuthorizations() {
                           onClick={() => changeStatus(item, AUTH_STATUS.done, 'Marcada como autorizada')}
                         >
                           <ClipboardCheck size={13} /> Autorizada
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className="px-3 py-2 text-xs"
+                          disabled={busyId === item.id}
+                          onClick={() => changeStatus(item, AUTH_STATUS.loaded, 'Pasó a "Tokens"', { esperandoToken: true })}
+                        >
+                          <KeyRound size={13} /> Necesita token
                         </Button>
                         <Button
                           variant="outline"

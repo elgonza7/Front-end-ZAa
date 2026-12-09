@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Stethoscope, Search, Pencil, CheckCircle2, Loader2, Sparkles, ClipboardList, CalendarCheck, StickyNote, Plus, Trash2, RotateCcw } from 'lucide-react'
+import { Stethoscope, Search, Pencil, CheckCircle2, Loader2, Sparkles, ClipboardList, CalendarCheck, StickyNote, Plus, Trash2, RotateCcw, KeyRound } from 'lucide-react'
 import LabLayout from '../components/layout/LabLayout.jsx'
 import Card from '../components/ui/Card.jsx'
 import Switch from '../components/ui/Switch.jsx'
@@ -10,7 +10,7 @@ import ObraSocialEditModal, { ObraSocialCreateModal } from '../components/settin
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
 import Button from '../components/ui/Button.jsx'
 import { useToast } from '../lib/toastContext.js'
-import { getObrasSociales, updateObrasSociales, deleteObraSocial, restoreObraSocial } from '../api/obrasSocialesService.js'
+import { getObrasSociales, updateObrasSociales, deleteObraSocial, restoreObraSocial, setObraSocialRequiereToken } from '../api/obrasSocialesService.js'
 
 // Cuánto se espera después del último interruptor tocado antes de guardar:
 // si el laboratorio prende/apaga varias seguidas, se manda un solo pedido.
@@ -166,6 +166,16 @@ export default function LabObrasSociales() {
       toast.success(`${restored.nombre} restaurada y activa`)
     } catch (err) {
       toast.error(err.message || 'No se pudo restaurar. Intentá de nuevo.')
+    }
+  }
+
+  async function handleToggleToken(obraSocial) {
+    try {
+      const updated = await setObraSocialRequiereToken(obraSocial.id, !obraSocial.requiereToken)
+      setObrasSociales((prev) => prev.map((o) => (o.id === updated.id ? { ...o, requiereToken: updated.requiereToken, requiereTokenOverride: updated.requiereTokenOverride } : o)))
+      toast.success(updated.requiereToken ? `${obraSocial.nombre}: pide token` : `${obraSocial.nombre}: no pide token`)
+    } catch (err) {
+      toast.error(err.message || 'No se pudo guardar. Intentá de nuevo.')
     }
   }
 
@@ -326,6 +336,22 @@ export default function LabObrasSociales() {
                         />
                       )}
                     </div>
+
+                    {!obraSocial.oculta && (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleToken(obraSocial)}
+                        aria-pressed={obraSocial.requiereToken}
+                        title="Si pide token, al cargar la orden pasa a la pantalla Tokens"
+                        className={`mt-3 inline-flex w-fit items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+                          obraSocial.requiereToken
+                            ? 'border-amber-500/40 bg-amber-500/10 text-amber-300'
+                            : 'border-[var(--border)] text-[var(--muted)] hover:text-[var(--text-strong)]'
+                        }`}
+                      >
+                        <KeyRound size={12} /> {obraSocial.requiereToken ? 'Pide token' : 'No pide token'}
+                      </button>
+                    )}
 
                     <div className="mt-3 flex-1 space-y-1.5">
                       <Preview icon={ClipboardList} label="Para autorizar" text={obraSocial.requisitosRegistro} />

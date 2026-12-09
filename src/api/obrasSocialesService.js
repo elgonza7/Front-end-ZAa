@@ -39,6 +39,15 @@ export async function restoreObraSocial(obraSocialId) {
 }
 
 // DELETE /api/lab/obras-sociales/{id}/texto -> vuelve a usar el texto del catálogo
+// PUT /api/lab/obras-sociales/{id}/token { requiereToken: true | false | null }
+// null = automático (sí, si los requisitos para autorizar mencionan "token").
+export async function setObraSocialRequiereToken(obraSocialId, requiereToken) {
+  return apiFetch(`/lab/obras-sociales/${obraSocialId}/token`, {
+    method: 'PUT',
+    body: JSON.stringify({ requiereToken }),
+  })
+}
+
 export async function resetObraSocialTexto(obraSocialId) {
   return apiFetch(`/lab/obras-sociales/${obraSocialId}/texto`, { method: 'DELETE' })
 }

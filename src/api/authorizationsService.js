@@ -14,9 +14,12 @@ export async function getAuthorizations() {
   return apiFetch('/lab/authorizations')
 }
 
-// PATCH /api/lab/authorizations/{id} { status }
-export async function updateAuthorizationStatus(id, status) {
-  return apiFetch(`/lab/authorizations/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) })
+// PATCH /api/lab/authorizations/{id} { status, token?, esperandoToken? }
+// Al pasar de PENDING a CLAIMED ("Ya la cargué") el backend decide solo si la
+// orden queda esperando token (según la obra social), salvo que se mande
+// esperandoToken explícito.
+export async function updateAuthorizationStatus(id, status, extra = {}) {
+  return apiFetch(`/lab/authorizations/${id}`, { method: 'PATCH', body: JSON.stringify({ status, ...extra }) })
 }
 
 // GET /api/lab/authorizations/{id}/message -> { text, canSendFromPanel }

@@ -26,6 +26,7 @@ const LabObrasSociales = lazy(() => import('./pages/LabObrasSociales.jsx'))
 const LabIndicaciones = lazy(() => import('./pages/LabIndicaciones.jsx'))
 const LabAuthorizations = lazy(() => import('./pages/LabAuthorizations.jsx'))
 const LabPatients = lazy(() => import('./pages/LabPatients.jsx'))
+const LabTokens = lazy(() => import('./pages/LabTokens.jsx'))
 const AdminPanel = lazy(() => import('./pages/AdminPanel.jsx'))
 const AdminTenants = lazy(() => import('./pages/AdminTenants.jsx'))
 const AdminMetrics = lazy(() => import('./pages/AdminMetrics.jsx'))
@@ -71,6 +72,7 @@ export default function App() {
         <Route path="/dashboard/indicaciones" element={<RequireAuth role="lab"><LabIndicaciones /></RequireAuth>} />
         <Route path="/dashboard/autorizaciones" element={<RequireAuth role="lab"><LabAuthorizations /></RequireAuth>} />
         <Route path="/dashboard/pacientes" element={<RequireAuth role="lab"><LabPatients /></RequireAuth>} />
+        <Route path="/dashboard/tokens" element={<RequireAuth role="lab"><LabTokens /></RequireAuth>} />
         <Route path="/dashboard/mensajes" element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard/flujo" element={<RequireAuth role="lab"><FlowBuilder /></RequireAuth>} />
         <Route path="/dashboard/configuracion" element={<RequireAuth role="lab"><LabSettings /></RequireAuth>} />

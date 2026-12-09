@@ -43,6 +43,7 @@ export default function LabLayout({
 }) {
   const [handoffCount, setHandoffCount] = useState(0)
   const [authorizationCount, setAuthorizationCount] = useState(0)
+  const [tokenCount, setTokenCount] = useState(0)
   const [labName, setLabName] = useState(null)
 
   useEffect(() => {
@@ -67,7 +68,11 @@ export default function LabLayout({
       .catch(() => {})
     // Autorizaciones "por cargar": mismo aviso (número en el menú y en la pestaña).
     getAuthorizations()
-      .then((items) => setAuthorizationCount(items.filter((a) => a.status === AUTH_STATUS.pending).length))
+      .then((items) => {
+        setAuthorizationCount(items.filter((a) => a.status === AUTH_STATUS.pending).length)
+        // Tokens: las que esperan token y el paciente ya lo mandó (hay que terminarlas).
+        setTokenCount(items.filter((a) => a.status === AUTH_STATUS.loaded && a.esperandoToken && a.token).length)
+      })
       .catch(() => {})
   }, [])
 
@@ -79,7 +84,7 @@ export default function LabLayout({
 
   // Con la pestaña en segundo plano, "(2) ZeroAutoapp" avisa que hay
   // pacientes esperando sin tener que mirar el panel.
-  const pendingTotal = handoffCount + authorizationCount
+  const pendingTotal = handoffCount + authorizationCount + tokenCount
   useEffect(() => {
     document.title = pendingTotal > 0 ? `(${pendingTotal}) ${title} · ${BASE_TITLE}` : `${title} · ${BASE_TITLE}`
     return () => {
@@ -87,7 +92,7 @@ export default function LabLayout({
     }
   }, [pendingTotal, title])
 
-  const badges = { handoff: handoffCount, authorizations: authorizationCount }
+  const badges = { handoff: handoffCount, authorizations: authorizationCount, tokens: tokenCount }
   const navItems = LAB_NAV_ITEMS.map((item) =>
     item.badgeKey in badges ? { ...item, badge: badges[item.badgeKey] } : item,
   )

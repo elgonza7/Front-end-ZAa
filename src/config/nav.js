@@ -14,6 +14,7 @@ import {
   FlaskConical,
   ClipboardCheck,
   Users,
+  KeyRound,
 } from 'lucide-react'
 
 export const LAB_NAV_ITEMS = [
@@ -26,6 +27,7 @@ export const LAB_NAV_ITEMS = [
   { label: 'Configuración', to: '/dashboard/configuracion', icon: Settings },
   { label: 'Atención humana', to: '/dashboard/conversaciones', icon: Headset, badgeKey: 'handoff' },
   { label: 'Autorizaciones', to: '/dashboard/autorizaciones', icon: ClipboardCheck, badgeKey: 'authorizations' },
+  { label: 'Tokens', to: '/dashboard/tokens', icon: KeyRound, badgeKey: 'tokens' },
   { label: 'Pacientes', to: '/dashboard/pacientes', icon: Users },
   { label: 'Facturación', to: '/dashboard/facturacion', icon: CreditCard },
   { label: 'Centro de Ayuda', to: '/dashboard/ayuda', icon: LifeBuoy },
