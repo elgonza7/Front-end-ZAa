@@ -105,7 +105,10 @@ export default function HandoffInbox() {
     fetchQueue()
   }
 
-  async function handleClaim(id) {
+  async function handleClaim(conv, openChat) {
+    const id = conv.id
+    // Se abre ANTES del await: si no, el navegador lo bloquea como popup.
+    if (openChat) window.open(`https://wa.me/${conv.phone}`, '_blank', 'noopener,noreferrer')
     setClaimingId(id)
     try {
       await claimConversation(id)
@@ -172,7 +175,7 @@ export default function HandoffInbox() {
                 <Button
                   className="shrink-0 px-4 py-2 text-xs"
                   disabled={claimingId === conv.id}
-                  onClick={() => handleClaim(conv.id)}
+                  onClick={() => handleClaim(conv, !resultsRequest)}
                 >
                   {claimingId === conv.id ? 'Tomando…' : resultsRequest ? 'Ya se lo envié' : 'Tomar conversación'}
                 </Button>

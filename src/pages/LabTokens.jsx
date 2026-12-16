@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Phone, IdCard, Stethoscope, Hash, FileText, ClipboardCheck, Send, Undo2, MessageCircle, CheckCircle2 } from 'lucide-react'
+import { Phone, IdCard, Stethoscope, Hash, FileText, ClipboardCheck, Send, Undo2, MessageCircle, CheckCircle2, Copy, Timer } from 'lucide-react'
 import LabLayout from '../components/layout/LabLayout.jsx'
 import Card from '../components/ui/Card.jsx'
 import Badge from '../components/ui/Badge.jsx'
@@ -12,13 +12,19 @@ import Field from '../components/authorizations/AuthField.jsx'
 import { useToast } from '../lib/toastContext.js'
 import { useVisiblePolling } from '../lib/useVisiblePolling.js'
 import { timeAgo } from '../lib/timeAgo.js'
+import { tokenRemainingMs, formatClock } from '../lib/tokenTimer.js'
 import { getAuthorizations, updateAuthorizationStatus, AUTH_STATUS } from '../api/authorizationsService.js'
 
-const POLL_MS = 45_000
+const POLL_MS = 15_000
 
 export function TokensTutorial() {
   return (
     <>
+      <p>
+        Cuando un paciente manda el token, aparece un <strong>aviso arriba a la derecha</strong> en
+        cualquier pantalla, con una <strong>cuenta regresiva de 5 minutos</strong> (los tokens vencen
+        rápido). Tocalo y venís acá: el más urgente queda primero, con el botón Copiar.
+      </p>
       <p>
         Acá aparecen las órdenes <strong>ya cargadas</strong> de obras sociales que <strong>piden token</strong>{' '}
         (se marca en Obras sociales → "Pide token"). Así el equipo sabe a quién le falta.
@@ -46,6 +52,28 @@ export default function LabTokens() {
   const [error, setError] = useState('')
   const [tokens, setTokens] = useState({})
   const [busyId, setBusyId] = useState(null)
+  const [now, setNow] = useState(() => Date.now())
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+
+  async function copyToken(token) {
+    try {
+      await navigator.clipboard.writeText(token)
+      toast.success('Token copiado')
+    } catch {
+      toast.error('No se pudo copiar. Seleccionalo a mano.')
+    }
+  }
+
+  // Primero los que ya mandaron el token (el que vence antes, arriba).
+  const sorted = [...items].sort((a, b) => {
+    const ra = a.token ? tokenRemainingMs(a, now) : Infinity
+    const rb = b.token ? tokenRemainingMs(b, now) : Infinity
+    return ra - rb
+  })
   const [notify, setNotify] = useState(null)
   const toast = useToast()
 
@@ -120,10 +148,27 @@ export default function LabTokens() {
         </Card>
       ) : (
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-          {items.map((item) => {
+          {sorted.map((item, index) => {
             const received = Boolean(item.token)
+            const remaining = received ? tokenRemainingMs(item, now) : null
+            const expired = remaining !== null && remaining <= 0
+            const urgent = remaining !== null && !expired
             return (
-              <Card key={item.id} className="card-enter flex flex-col gap-3 p-5">
+              <Card
+                key={item.id}
+                className={`card-enter flex flex-col gap-3 p-5 ${urgent ? (remaining < 60_000 ? 'ring-2 ring-red-500/70' : 'ring-2 ring-amber-500/70') : ''}`}
+              >
+                {urgent && (
+                  <p className={`flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold ${remaining < 60_000 ? 'bg-red-500/15 text-red-400' : 'bg-amber-500/15 text-amber-400'}`}>
+                    <Timer size={16} />
+                    {index === 0 ? 'Urgente · ' : ''}quedan <span className="font-mono text-base">{formatClock(remaining)}</span> para autorizar
+                  </p>
+                )}
+                {expired && (
+                  <p className="flex items-center gap-2 rounded-xl bg-red-500/15 px-3 py-2 text-sm font-semibold text-red-400">
+                    <Timer size={16} /> El token ya venció: pedile uno nuevo.
+                  </p>
+                )}
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-base font-semibold text-[var(--text-strong)]">{item.patientName}</p>
@@ -151,6 +196,13 @@ export default function LabTokens() {
                   <p className="success-pop rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-[var(--text-strong)]">
                     El paciente mandó el token: <strong className="font-mono text-base">{item.token}</strong>
                     {item.tokenRecibidoAt && <span className="text-xs text-[var(--muted)]"> · {timeAgo(item.tokenRecibidoAt)}</span>}
+                    <button
+                      type="button"
+                      onClick={() => copyToken(item.token)}
+                      className="press ml-2 inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 px-2 py-0.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/15"
+                    >
+                      <Copy size={12} /> Copiar
+                    </button>
                   </p>
                 )}
 

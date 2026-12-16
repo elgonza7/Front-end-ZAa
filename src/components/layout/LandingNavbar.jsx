@@ -33,7 +33,7 @@ export default function LandingNavbar() {
           <ThemeToggle />
           <Button as={Link} to="/login" variant="outline" className="!px-3.5">
             <UserCircle2 size={18} />
-            Sign In
+            Ingresar
           </Button>
         </div>
       </nav>
