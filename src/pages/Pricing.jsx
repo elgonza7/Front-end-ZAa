@@ -74,9 +74,9 @@ function PlanCalculator() {
       </div>
 
       <p className="mt-3 text-xs text-[var(--muted)]">
-        Es una estimación (varía según cuán largas sean las conversaciones). Si en algún mes te
-        pasás del cupo, el asistente no se corta y no hay cobros extra: te avisamos para que
-        evalúes pasarte a un plan más grande.
+        Es una estimación (varía según cuán largas sean las conversaciones). Si en algún mes se
+        termina el cupo, el asistente se pausa hasta el mes siguiente y tu equipo responde a mano:
+        nunca hay cobros extra. Te avisamos desde el 80% para que evalúes un plan más grande.
       </p>
     </Card>
   )
@@ -258,8 +258,10 @@ export default function Pricing() {
             y el 3° en adelante, 25% — se gestiona desde el panel de Facturación.
           </p>
           <p className="mt-3 text-xs text-[var(--muted)]">
-            ¿Y si me paso del cupo de mi plan? El asistente sigue funcionando sin cortes y no hay
-            cobros extra: te avisamos en el panel para que evalúes pasarte a un plan más grande.
+            ¿Y si se termina el cupo de mi plan? El asistente se pausa hasta el 1° del mes siguiente
+            y tu equipo responde a mano desde WhatsApp. Nunca se cobra excedente, así que no se
+            puede generar una deuda. Te avisamos en el panel desde el 80%, y pasarte a un plan más
+            grande lo reactiva al instante.
           </p>
         </Card>
       </section>

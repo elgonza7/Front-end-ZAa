@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import DashboardLayout from './DashboardLayout.jsx'
 import TokenAlerts from '../authorizations/TokenAlerts.jsx'
+import QuotaBanner from '../billing/QuotaBanner.jsx'
 import { LAB_NAV_ITEMS } from '../../config/nav.js'
 import { getHandoffQueue } from '../../api/handoffService.js'
 import { getAuthorizations, AUTH_STATUS } from '../../api/authorizationsService.js'
@@ -106,6 +107,7 @@ export default function LabLayout({
       userLabel={headerLabel}
       headerActions={headerActions}
     >
+      <QuotaBanner />
       {children}
       <TokenAlerts />
     </DashboardLayout>

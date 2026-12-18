@@ -38,6 +38,28 @@ export const AVG_TOKENS_PER_INTERACTION_ESTIMATE = 5000
 // Un paciente promedio intercambia unos 4 mensajes con el asistente.
 export const INTERACTIONS_PER_PATIENT_ESTIMATE = 4
 
+// Orden de los planes, para recomendar "el siguiente" cuando se queda corto.
+export const PLAN_ORDER = Object.keys(PLAN_PRICING)
+
+export function nextPlanName(current) {
+  const i = PLAN_ORDER.indexOf(current)
+  return i >= 0 && i < PLAN_ORDER.length - 1 ? PLAN_ORDER[i + 1] : null
+}
+
+// Desde dic 2026 el cupo es un tope: al llegar al 100% el asistente se pausa
+// (modo manual) hasta el 1° del mes siguiente o hasta subir de plan. Nunca se
+// cobra excedente. Aviso previo desde el 80%.
+export const QUOTA_WARNING_RATIO = 0.8
+
+export function quotaState(profile) {
+  if (!profile || !profile.tokensLimit) return { level: 'ok', percent: 0 }
+  const ratio = profile.tokensUsed / profile.tokensLimit
+  const percent = Math.min(100, Math.floor(ratio * 100))
+  if (ratio >= 1) return { level: 'exhausted', percent }
+  if (ratio >= QUOTA_WARNING_RATIO) return { level: 'warning', percent }
+  return { level: 'ok', percent }
+}
+
 export function interactionsPerDay(tokensLimit, tokensPerInteraction = AVG_TOKENS_PER_INTERACTION_ESTIMATE) {
   return Math.round(tokensLimit / tokensPerInteraction / 30)
 }

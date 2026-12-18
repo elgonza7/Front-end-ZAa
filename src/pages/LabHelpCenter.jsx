@@ -25,11 +25,10 @@ const TUTORIAL_ITEMS = [
   {
     question: '¿Qué pasa si me quedo sin tokens en el mes?',
     answer:
-      'Nada se corta. El asistente sigue respondiendo a tus pacientes con total normalidad. Lo ' +
-      'único que cambia es que los tokens que uses de más ese mes se cobran aparte, a un ' +
-      'precio fijo cada 1.000 tokens extra (lo ves en tu panel de Facturación). Ahí mismo ' +
-      'podés cambiarte a un plan con más cupo si te pasa seguido. El mes siguiente vuelve a ' +
-      'empezar de cero con el cupo de tu plan.',
+      'El asistente se pone en pausa hasta el 1° del mes siguiente: los mensajes de tus pacientes ' +
+      'siguen llegando a tu WhatsApp y los responde tu equipo a mano, como antes. Nunca se cobra ' +
+      'nada extra, así que no se puede generar una deuda. Desde el 80% te avisamos en el panel, y ' +
+      'si cambiás a un plan más grande en Facturación, el asistente vuelve a responder al instante.',
   },
   {
     question: '¿Cómo hace el asistente para responder a mis pacientes?',

@@ -345,6 +345,11 @@ export default function LabBilling() {
 
         <Card className="p-6">
           <h2 className="text-sm font-semibold text-[var(--text-strong)]">Planes y precios</h2>
+          <p className="mt-1 text-xs text-[var(--muted)]">
+            Nunca se cobra excedente: si se terminan las interacciones del mes, el asistente se pausa
+            hasta el 1° del mes siguiente y tu equipo responde a mano. Cambiar a un plan más grande lo
+            reactiva al instante.
+          </p>
           {planError && <p className="mt-2 text-xs text-red-400">{planError}</p>}
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
             {Object.entries(PLAN_PRICING).map(([planName, plan]) => {

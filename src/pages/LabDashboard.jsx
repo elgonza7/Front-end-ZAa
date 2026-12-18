@@ -96,11 +96,11 @@ function computeOverallStatus({ profile, connected }) {
       cta: { label: 'Ver Facturación', to: '/dashboard/facturacion' },
     }
   }
-  if (profile.tokensUsed >= profile.tokensLimit) {
+  if (profile.tokensLimit > 0 && profile.tokensUsed >= profile.tokensLimit) {
     return {
-      level: 'warning',
-      title: 'Funcionando, pasaste tu cupo',
-      detail: 'El asistente sigue respondiendo, sin cobros extra. Si te pasa seguido, conviene un plan más grande.',
+      level: 'danger',
+      title: 'Asistente en pausa: se terminó el cupo del mes',
+      detail: 'Tu equipo responde a mano desde WhatsApp hasta el 1° del mes que viene. Sin cobros extra. Con un plan más grande vuelve al instante.',
       icon: AlertTriangle,
       cta: { label: 'Ver planes', to: '/dashboard/facturacion' },
     }
@@ -380,9 +380,9 @@ export default function LabDashboard() {
               </p>
               {profile.tokensUsed >= profile.tokensLimit && (
                 <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
-                  <p>Superaste el cupo de tu plan. El asistente sigue funcionando igual y no hay cobros extra.</p>
+                  <p>Se terminó el cupo de este mes: el asistente está en pausa y tu equipo responde a mano. No hay cobros extra.</p>
                   <Link to="/dashboard/facturacion" className="mt-1.5 inline-block font-semibold underline">
-                    Te recomendamos pasarte al siguiente plan para no tener sorpresas el próximo mes →
+                    Pasate al siguiente plan para que vuelva a responder ya y no se repita el mes que viene →
                   </Link>
                 </div>
               )}
@@ -397,15 +397,9 @@ export default function LabDashboard() {
                 <span className="text-[var(--muted)]">Cada interacción usa</span>
                 <span className="font-semibold text-[var(--text-strong)]">~{avgTokensPerInteraction.toLocaleString()} tokens</span>
               </div>
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-[var(--muted)]">Si se supera el cupo, se cobra</span>
-                <span className="font-semibold text-[var(--text-strong)]">${profile.overagePricePer1kTokensUSD} USD c/1.000 tokens</span>
-              </div>
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-[var(--muted)]">Costo aprox. por interacción</span>
-                <span className="font-semibold text-[var(--text-strong)]">
-                  ~${((profile.overagePricePer1kTokensUSD / 1000) * avgTokensPerInteraction).toFixed(4)} USD
-                </span>
+              <div className="flex items-center justify-between gap-3 text-xs">
+                <span className="text-[var(--muted)]">Si se termina el cupo</span>
+                <span className="text-right font-semibold text-[var(--text-strong)]">Pausa hasta el mes siguiente, sin cobros extra</span>
               </div>
               {profile.tokensUsed < profile.tokensLimit && (
                 <div className="flex items-center justify-between text-xs">
