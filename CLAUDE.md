@@ -65,6 +65,8 @@ Dic 2026: la lista previa arranca con un bloque **obligatorio** (verificación e
 
 - **Cupo del asistente** (18 dic 2026): al 100% el asistente se pausa (backend). `components/billing/QuotaBanner.jsx` (en `LabLayout`, todas las pantallas): aviso desde el 80% (se puede cerrar) y al 100% (no se cierra) con fecha de vuelta (`tokensResetAt`) y recomendación del plan siguiente (`nextPlanName`, `quotaState` en `lib/pricing.js`). Se habla de "interacciones", no "tokens" (se confunde con los tokens de obras sociales). Se sacaron del panel/ayuda/precios los textos de "se cobra excedente".
 
+- **Planes** (18 dic 2026): 40/80/120 (`lib/pricing.js`) + cuarta tarjeta "A medida" (`components/billing/CustomPlanCard.jsx`, mailto a `CONTACT_EMAIL`) en Landing, Precios y Facturación. Desde Premium, `nextPlanName` recomienda "A medida".
+
 ## UX / diseño
 
 Se hizo una revisión completa contra investigación de UX actual (Nielsen Norman, comparativas de ManyChat/Landbot/Typebot/Gallabox, guías de dashboards SaaS) el 28 sep 2026: la conclusión fue que la app **ya sigue bien la mayoría de las buenas prácticas** (semáforo de estado con CTA accionable en el Panel, ayuda progresiva detrás de botones "?", estados vacíos en todos los gráficos, un solo color de acento, grillas responsive). No hacer un rediseño visual grande sin que el dueño dé una dirección concreta (paleta, layout, qué pantalla puntual) — no hay pedido pendiente de eso, ya se le avisó y no pidió más por ahora.
