@@ -14,7 +14,9 @@ export async function getAuthorizations() {
   return apiFetch('/lab/authorizations')
 }
 
-// PATCH /api/lab/authorizations/{id} { status, token?, esperandoToken? }
+// PATCH /api/lab/authorizations/{id} { status, fromStatus?, token?, esperandoToken? }
+// fromStatus = el estado que la pantalla tenía a la vista: si otra persona ya
+// la cambió, el backend responde 409 en vez de pisarlo.
 // Al pasar de PENDING a CLAIMED ("Ya la cargué") el backend decide solo si la
 // orden queda esperando token (según la obra social), salvo que se mande
 // esperandoToken explícito.

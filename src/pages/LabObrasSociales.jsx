@@ -89,6 +89,8 @@ export default function LabObrasSociales() {
   const [deleting, setDeleting] = useState(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const saveTimer = useRef(null)
+  // Cambios todavía no guardados: id -> habilitada.
+  const pendingChanges = useRef(new Map())
   const toast = useToast()
 
   function fetchObrasSociales() {
@@ -106,31 +108,54 @@ export default function LabObrasSociales() {
     fetchObrasSociales()
   }
 
-  const scheduleSave = useCallback(
-    (next) => {
-      clearTimeout(saveTimer.current)
-      setSaveState('saving')
-      saveTimer.current = setTimeout(async () => {
-        try {
-          const updated = await updateObrasSociales(next.filter((o) => o.habilitada).map((o) => o.id))
-          setObrasSociales(updated)
-          setSaveState('saved')
-        } catch (err) {
-          setSaveState('idle')
-          toast.error(err.message || 'No se pudieron guardar los cambios. Revisá tu conexión.')
-          fetchObrasSociales()
-        }
-      }, AUTOSAVE_DELAY_MS)
-    },
-    [toast],
-  )
+  function takePendingChanges() {
+    const changes = [...pendingChanges.current]
+    pendingChanges.current = new Map()
+    return {
+      habilitar: changes.filter(([, on]) => on).map(([id]) => id),
+      deshabilitar: changes.filter(([, on]) => !on).map(([id]) => id),
+    }
+  }
 
-  useEffect(() => () => clearTimeout(saveTimer.current), [])
+  const scheduleSave = useCallback(() => {
+    clearTimeout(saveTimer.current)
+    setSaveState('saving')
+    saveTimer.current = setTimeout(async () => {
+      saveTimer.current = null
+      const { habilitar, deshabilitar } = takePendingChanges()
+      try {
+        const updated = await updateObrasSociales(habilitar, deshabilitar)
+        // Si mientras tanto tocaron otra, no pisar lo que se ve en pantalla.
+        if (pendingChanges.current.size === 0) setObrasSociales(updated)
+        setSaveState('saved')
+      } catch (err) {
+        setSaveState('idle')
+        toast.error(err.message || 'No se pudieron guardar los cambios. Revisá tu conexión.')
+        fetchObrasSociales()
+      }
+    }, AUTOSAVE_DELAY_MS)
+  }, [toast])
+
+  // Al salir de la pantalla (o cerrar la pestaña) antes de los 700 ms, se
+  // guarda igual: antes el cambio se perdía sin aviso.
+  useEffect(() => {
+    function flush() {
+      if (pendingChanges.current.size === 0) return
+      clearTimeout(saveTimer.current)
+      const { habilitar, deshabilitar } = takePendingChanges()
+      updateObrasSociales(habilitar, deshabilitar, { keepalive: true }).catch(() => {})
+    }
+    window.addEventListener('pagehide', flush)
+    return () => {
+      window.removeEventListener('pagehide', flush)
+      flush()
+    }
+  }, [])
 
   function setHabilitada(ids, habilitada) {
-    const next = obrasSociales.map((o) => (ids.includes(o.id) ? { ...o, habilitada } : o))
-    setObrasSociales(next)
-    scheduleSave(next)
+    for (const id of ids) pendingChanges.current.set(id, habilitada)
+    setObrasSociales((prev) => prev.map((o) => (ids.includes(o.id) ? { ...o, habilitada } : o)))
+    scheduleSave()
   }
 
   function handleCreated(created) {

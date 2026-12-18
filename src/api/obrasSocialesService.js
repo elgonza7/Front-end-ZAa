@@ -5,11 +5,15 @@ export async function getObrasSociales() {
   return apiFetch('/lab/obras-sociales')
 }
 
-// PUT /api/lab/obras-sociales { obraSocialIds: string[] } -> reemplaza el conjunto aceptado
-export async function updateObrasSociales(obraSocialIds) {
+// PUT /api/lab/obras-sociales { habilitar: string[], deshabilitar: string[] }
+// -> solo lo que cambió (no la lista entera: con dos pestañas abiertas, la
+// lista vieja de una deshacía lo que se tocó en la otra).
+// keepalive: el pedido sale aunque el usuario ya se haya ido de la pantalla.
+export async function updateObrasSociales(habilitar, deshabilitar, { keepalive = false } = {}) {
   return apiFetch('/lab/obras-sociales', {
     method: 'PUT',
-    body: JSON.stringify({ obraSocialIds }),
+    body: JSON.stringify({ habilitar, deshabilitar }),
+    keepalive,
   })
 }
 

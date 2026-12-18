@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Headset, Phone, CheckCircle2, FileText, IdCard, Copy, MessageCircle, Check } from 'lucide-react'
 import LabLayout from '../components/layout/LabLayout.jsx'
 import Card from '../components/ui/Card.jsx'
@@ -96,9 +96,14 @@ export default function HandoffInbox() {
   const [error, setError] = useState('')
   const toast = useToast()
 
+  const lastChangeAt = useRef(0)
+
   function fetchQueue() {
+    const startedAt = Date.now()
     getHandoffQueue({ includeClaimed: true })
-      .then(setQueue)
+      .then((data) => {
+        if (startedAt >= lastChangeAt.current) setQueue(data)
+      })
       .catch((err) => setError(err.message || 'Revisá tu conexión e intentá de nuevo.'))
       .finally(() => setLoading(false))
   }
@@ -107,7 +112,12 @@ export default function HandoffInbox() {
 
   // Refresco silencioso: si un compañero toma o termina una, se ve sin recargar.
   useVisiblePolling(() => {
-    getHandoffQueue({ includeClaimed: true }).then(setQueue).catch(() => {})
+    const startedAt = Date.now()
+    getHandoffQueue({ includeClaimed: true })
+      .then((data) => {
+        if (startedAt >= lastChangeAt.current) setQueue(data)
+      })
+      .catch(() => {})
   }, 30000)
 
   function retryQueue() {
@@ -123,6 +133,7 @@ export default function HandoffInbox() {
     setBusyId(id)
     try {
       await claimConversation(id)
+      lastChangeAt.current = Date.now()
       // Ya no desaparece: queda marcada como tomada (abajo de las pendientes).
       const claimedAt = new Date().toISOString()
       setQueue((prev) => prev.map((c) => (c.id === id ? { ...c, status: 'CLAIMED', claimedAt } : c)))
@@ -138,6 +149,7 @@ export default function HandoffInbox() {
     setBusyId(conv.id)
     try {
       await resolveConversation(conv.id)
+      lastChangeAt.current = Date.now()
       setQueue((prev) => prev.filter((c) => c.id !== conv.id))
       toast.success('Listo, se sacó de Atención humana.')
     } catch (err) {
@@ -245,7 +257,7 @@ function HandoffCard({ conv, busy, onClaim, onResolve, onCopyDni }) {
               </button>
             </div>
           )}
-          <p className="mt-1.5 max-w-xl break-words text-sm text-[var(--text)]">"{conv.lastMessage}"</p>
+          <p className="mt-1.5 max-w-xl text-sm text-[var(--text)] [overflow-wrap:anywhere]">"{conv.lastMessage}"</p>
           <p className="mt-1 text-xs text-[var(--muted)]">Pidió {timeAgo(conv.waitingSince)}</p>
         </div>
       </div>

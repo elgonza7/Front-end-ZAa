@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Phone, IdCard, Stethoscope, Hash, FileText, ClipboardCheck, Send, Undo2, MessageCircle, CheckCircle2, Copy, Timer } from 'lucide-react'
 import LabLayout from '../components/layout/LabLayout.jsx'
 import Card from '../components/ui/Card.jsx'
@@ -46,6 +46,11 @@ export function TokensTutorial() {
   )
 }
 
+// Fuera del componente: el lint de pureza no distingue un handler del render.
+function changeStamp() {
+  return Date.now()
+}
+
 export default function LabTokens() {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
@@ -77,9 +82,14 @@ export default function LabTokens() {
   const [notify, setNotify] = useState(null)
   const toast = useToast()
 
+  const lastChangeAt = useRef(0)
+
   const fetchItems = useCallback(() => {
+    const startedAt = Date.now()
     getAuthorizations()
       .then((data) => {
+        // Lectura que salió antes de un cambio hecho acá: datos viejos.
+        if (startedAt < lastChangeAt.current) return
         setItems(data.filter((i) => i.status === AUTH_STATUS.loaded && i.esperandoToken))
         setError('')
       })
@@ -100,12 +110,14 @@ export default function LabTokens() {
     const token = (tokens[item.id] ?? item.token ?? '').trim()
     setBusyId(item.id)
     try {
-      const updated = await updateAuthorizationStatus(item.id, AUTH_STATUS.done, token ? { token } : {})
+      const updated = await updateAuthorizationStatus(item.id, AUTH_STATUS.done, { fromStatus: item.status, ...(token ? { token } : {}) })
+      lastChangeAt.current = changeStamp()
       setItems((prev) => prev.filter((i) => i.id !== item.id))
       toast.success('Autorizada')
       setNotify({ item: updated, title: `Indicaciones para ${updated.patientName}` })
     } catch (err) {
       toast.error(err.message || 'No se pudo actualizar. Intentá de nuevo.')
+      if (err.status === 409) fetchItems()
     } finally {
       setBusyId(null)
     }
@@ -114,11 +126,13 @@ export default function LabTokens() {
   async function noToken(item) {
     setBusyId(item.id)
     try {
-      await updateAuthorizationStatus(item.id, AUTH_STATUS.loaded, { esperandoToken: false })
+      await updateAuthorizationStatus(item.id, AUTH_STATUS.loaded, { fromStatus: item.status, esperandoToken: false })
+      lastChangeAt.current = changeStamp()
       setItems((prev) => prev.filter((i) => i.id !== item.id))
       toast.success('Volvió a Autorizaciones → Cargadas')
     } catch (err) {
       toast.error(err.message || 'No se pudo actualizar. Intentá de nuevo.')
+      if (err.status === 409) fetchItems()
     } finally {
       setBusyId(null)
     }
@@ -221,7 +235,7 @@ export default function LabTokens() {
                   />
                 </div>
 
-                <p className="text-xs text-[var(--muted)]">Último mensaje: "{item.lastMessage}" · {timeAgo(item.waitingSince)}</p>
+                <p className="text-xs text-[var(--muted)] [overflow-wrap:anywhere]">Último mensaje: "{item.lastMessage}" · {timeAgo(item.waitingSince)}</p>
 
                 <div className="mt-auto flex flex-wrap gap-2">
                   {!received && (

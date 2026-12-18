@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Save, Info } from 'lucide-react'
+import { Save, Info, AlertTriangle } from 'lucide-react'
 import LabLayout from '../components/layout/LabLayout.jsx'
 import Card from '../components/ui/Card.jsx'
 import PageLoader from '../components/ui/PageLoader.jsx'
@@ -92,10 +92,27 @@ export default function FlowBuilder() {
   // una sola vez, en el primer cambio de "tree" que ya no sea null.
   const skipNextAutosave = useRef(true)
 
+  // Varias pestañas/computadoras con el flujo abierto: versionRef es la
+  // versión que esta pantalla cargó; si otra la cambió, el guardado da 409 y
+  // se muestra el aviso en vez de pisar el árbol entero.
+  const versionRef = useRef(null)
+  const [conflict, setConflict] = useState(false)
+  // Cambios que todavía no llegaron al servidor (para guardarlos al salir).
+  const dirtyRef = useRef(false)
+  const treeRef = useRef(null)
+  const conflictRef = useRef(false)
+  useEffect(() => {
+    conflictRef.current = conflict
+  }, [conflict])
+
   function fetchFlow() {
     Promise.all([getFlow(), getLabProfile()])
       .then(([flow, profile]) => {
-        setTree(flow)
+        skipNextAutosave.current = true
+        dirtyRef.current = false
+        versionRef.current = flow.version
+        setTree(flow.tree)
+        setConflict(false)
         setAllowHandoff(profile.handlesHumanHandoff)
       })
       .catch((err) => setLoadError(err.message || 'Revisá tu conexión e intentá de nuevo.'))
@@ -114,11 +131,14 @@ export default function FlowBuilder() {
   // tocar "Guardar flujo" (algo que pasaba seguido) — no reemplaza el botón,
   // que sigue sirviendo para confirmar al toque antes de salir.
   useEffect(() => {
+    treeRef.current = tree
     if (!tree) return
     if (skipNextAutosave.current) {
       skipNextAutosave.current = false
       return
     }
+    dirtyRef.current = true
+    if (conflict) return
 
     const timeoutId = setTimeout(async () => {
       setAutoSaving(true)
@@ -126,33 +146,60 @@ export default function FlowBuilder() {
         // No se pisa "tree" con la respuesta acá: el árbol local ya es la
         // fuente de verdad mientras se edita, y reasignarlo dispararía este
         // mismo efecto de nuevo con una referencia nueva (loop infinito).
-        await saveFlow(tree)
+        const saved = await saveFlow(tree, versionRef.current)
+        versionRef.current = saved.version
+        if (treeRef.current === tree) dirtyRef.current = false
         setSavedAt(new Date())
       } catch (err) {
-        toast.error(err.message || 'No se pudo guardar el último cambio automáticamente. Probá con "Guardar flujo".')
+        if (err.status === 409) setConflict(true)
+        else toast.error(err.message || 'No se pudo guardar el último cambio automáticamente. Probá con "Guardar flujo".')
       } finally {
         setAutoSaving(false)
       }
     }, AUTOSAVE_DELAY_MS)
 
     return () => clearTimeout(timeoutId)
-  }, [tree, toast])
+  }, [tree, toast, conflict])
 
-  async function handleSave() {
+  // Antes, un cambio hecho menos de 1,5 s antes de irse a otra pantalla (o de
+  // cerrar la pestaña) no se guardaba nunca.
+  useEffect(() => {
+    function flush() {
+      if (!dirtyRef.current || conflictRef.current || !treeRef.current) return
+      dirtyRef.current = false
+      saveFlow(treeRef.current, versionRef.current, { keepalive: true }).catch(() => {})
+    }
+    window.addEventListener('pagehide', flush)
+    return () => {
+      window.removeEventListener('pagehide', flush)
+      flush()
+    }
+  }, [])
+
+  async function handleSave(force = false) {
     setSaving(true)
     try {
-      const saved = await saveFlow(tree)
+      const saved = await saveFlow(tree, force ? null : versionRef.current)
+      versionRef.current = saved.version
+      dirtyRef.current = false
+      setConflict(false)
       // Ya se guardó recién — que el efecto de autosave no dispare otro guardado
       // redundante solo porque "tree" cambió de referencia al reasignarlo.
       skipNextAutosave.current = true
-      setTree(saved)
+      setTree(saved.tree)
       setSavedAt(new Date())
       toast.success('Flujo guardado')
     } catch (err) {
-      toast.error(err.message || 'No se pudo guardar el flujo. Intentá de nuevo.')
+      if (err.status === 409) setConflict(true)
+      else toast.error(err.message || 'No se pudo guardar el flujo. Intentá de nuevo.')
     } finally {
       setSaving(false)
     }
+  }
+
+  function reloadLatest() {
+    setLoading(true)
+    fetchFlow()
   }
 
   function handleChangeSelectedNode(patchedNode) {
@@ -206,10 +253,28 @@ export default function FlowBuilder() {
           </p>
         </Card>
 
+        {conflict && (
+          <Card className="flex flex-col gap-3 border-amber-500/50 bg-amber-500/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="flex items-start gap-2 text-sm text-[var(--text-strong)]">
+              <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-500" />
+              El flujo se cambió desde otra pestaña o computadora. Tus últimos cambios de acá todavía
+              no se guardaron.
+            </p>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              <Button className="px-3 py-2 text-xs" onClick={reloadLatest}>
+                Cargar la versión nueva
+              </Button>
+              <Button variant="outline" className="px-3 py-2 text-xs" disabled={saving} onClick={() => handleSave(true)}>
+                Guardar la mía igual
+              </Button>
+            </div>
+          </Card>
+        )}
+
         <FlowMap tree={tree} selectedPath={selectedPath} onSelect={setSelectedPath} />
 
         <div className="flex flex-wrap items-center gap-3">
-          <Button onClick={handleSave} disabled={saving} className="px-4 py-2.5 text-sm">
+          <Button onClick={() => handleSave()} disabled={saving} className="px-4 py-2.5 text-sm">
             <Save size={16} />
             {saving ? 'Guardando…' : 'Guardar flujo'}
           </Button>

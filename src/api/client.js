@@ -202,7 +202,9 @@ export async function apiFetch(path, options = {}) {
     if (response.status === 401) {
       handleUnauthorized()
     }
-    throw new Error(await extractErrorMessage(response, path))
+    // .status para que una pantalla distinga, por ejemplo, un 409 ("otra
+    // persona ya lo cambió") de un error cualquiera.
+    throw Object.assign(new Error(await extractErrorMessage(response, path)), { status: response.status })
   }
 
   if (response.status === 204) return null
@@ -231,6 +233,9 @@ async function extractErrorMessage(response, path) {
 
   // Render/proxy caído (502/503/504): suele venir una página HTML, no un
   // mensaje para mostrar.
+  if (response.status === 429 && !raw) {
+    return 'Demasiados intentos seguidos. Esperá un minuto e intentá de nuevo.'
+  }
   if (response.status >= 502 && response.status <= 504) {
     return 'El servidor se está reiniciando. Esperá unos segundos e intentá de nuevo.'
   }

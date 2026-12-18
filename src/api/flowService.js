@@ -9,20 +9,27 @@ let flowState = JSON.parse(JSON.stringify(mockFlowTree))
 // laboratorio (se guarda como JSON en Postgres y arma el System Prompt
 // dinámico de Gemini). Se desempaqueta acá: el resto de la app trabaja
 // siempre con el nodo raíz directamente, nunca con el wrapper.
+//
+// version: cuándo se guardó por última vez. Se manda de vuelta al guardar
+// (baseVersion) para que una pestaña vieja no pise el flujo con una copia
+// desactualizada (el backend responde 409).
 export async function getFlow() {
-  if (USE_MOCKS) return mockDelay(JSON.parse(JSON.stringify(flowState)))
-  const { tree } = await apiFetch('/lab/flow')
-  return tree
+  if (USE_MOCKS) return mockDelay({ tree: JSON.parse(JSON.stringify(flowState)), version: null })
+  const { tree, version } = await apiFetch('/lab/flow')
+  return { tree, version: version ?? null }
 }
 
 // PUT /api/lab/flow { tree } -> reemplaza el árbol completo, devuelve { tree }
-export async function saveFlow(tree) {
+// baseVersion null = guardar igual, aunque haya cambiado en otro lado.
+export async function saveFlow(tree, baseVersion = null, { keepalive = false } = {}) {
   if (USE_MOCKS) {
     flowState = JSON.parse(JSON.stringify(tree))
-    return mockDelay(JSON.parse(JSON.stringify(flowState)), 600)
+    return mockDelay({ tree: JSON.parse(JSON.stringify(flowState)), version: null }, 600)
   }
-  const result = await apiFetch('/lab/flow', { method: 'PUT', body: JSON.stringify({ tree }) })
-  return result.tree
+  const body = JSON.stringify({ tree, baseVersion })
+  // keepalive (para guardar al cerrar la pestaña) solo acepta cuerpos chicos.
+  const result = await apiFetch('/lab/flow', { method: 'PUT', body, keepalive: keepalive && body.length < 60000 })
+  return { tree: result.tree, version: result.version ?? null }
 }
 
 // POST /api/lab/flow/nodes/{nodeId}/image (multipart, campo "file")

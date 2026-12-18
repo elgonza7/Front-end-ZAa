@@ -10,6 +10,7 @@ import ImageDrop from '../components/ui/ImageDrop.jsx'
 import MapsLink from '../components/ui/MapsLink.jsx'
 import HelpButton from '../components/ui/HelpButton.jsx'
 import PageLoader from '../components/ui/PageLoader.jsx'
+import ErrorState from '../components/ui/ErrorState.jsx'
 import { useToast } from '../lib/toastContext.js'
 import {
   getLabProfile,
@@ -28,8 +29,32 @@ Feriados: cerrado. Si el viernes es feriado, el lunes abrimos a las 8:00.
 Fin de semana largo del 20/12: no abrimos el sábado.
 Entrega de resultados: rutina en 24-48 hs; hormonas entre 48 y 72 hs, a veces hasta una semana; cultivos 3 a 5 días.`
 
+// Campos que se guardan con "Guardar configuración". Se manda solo lo que
+// cambió respecto de lo cargado: con dos pestañas abiertas, mandar todo
+// pisaba lo que se había guardado desde la otra.
+const SETTINGS_FIELDS = [
+  'businessName', 'ownerName', 'address', 'contactPhone', 'whatsappAbout',
+  'handlesAppointments', 'handlesHumanHandoff', 'handoffNotifyEmail', 'handoffNotifyEmailAddress',
+  'resultsDeliveryMethod', 'resultsPortalUrl', 'informacionImportante',
+]
+
+function normalized(value) {
+  return value ?? ''
+}
+
+function changedSettings(form, saved) {
+  if (!form || !saved) return {}
+  const changes = {}
+  for (const field of SETTINGS_FIELDS) {
+    if (normalized(form[field]) !== normalized(saved[field])) changes[field] = form[field] ?? ''
+  }
+  return changes
+}
+
 export default function LabSettings() {
   const [form, setForm] = useState(null)
+  // Lo último que se cargó/guardó: para saber qué cambió.
+  const [saved, setSaved] = useState(null)
   const [logoUploading, setLogoUploading] = useState(false)
   const [bannerUploading, setBannerUploading] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -39,15 +64,37 @@ export default function LabSettings() {
   const [loadError, setLoadError] = useState('')
   const toast = useToast()
 
-  useEffect(() => {
+  function loadSettings() {
     Promise.all([getLabProfile(), getKnowledgeDocs()])
       .then(([profile, knowledgeDocs]) => {
         setForm(profile)
+        setSaved(profile)
         setSecurityPhone(profile.securityPhone || '')
         setDocs(knowledgeDocs)
       })
       .catch((err) => setLoadError(err.message || 'No se pudo cargar la configuración.'))
-  }, [])
+  }
+
+  useEffect(loadSettings, [])
+
+  function retryLoad() {
+    setLoadError('')
+    loadSettings()
+  }
+
+  const pendingChanges = changedSettings(form, saved)
+  const dirty = Object.keys(pendingChanges).length > 0
+
+  // Cerrar la pestaña con cambios sin guardar: el navegador pregunta.
+  useEffect(() => {
+    if (!dirty) return undefined
+    function warn(event) {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
 
   function set(field, value) {
     setForm((prev) => ({ ...prev, [field]: value }))
@@ -83,24 +130,23 @@ export default function LabSettings() {
   }
 
   async function handleSave(event) {
-    event.preventDefault()
+    event?.preventDefault()
+    if (!dirty) {
+      toast.success('No hay cambios para guardar')
+      return
+    }
     setSaving(true)
     try {
-      const updated = await updateLabSettings({
-        businessName: form.businessName,
-        ownerName: form.ownerName,
-        address: form.address,
-        contactPhone: form.contactPhone,
-        whatsappAbout: form.whatsappAbout,
-        handlesAppointments: form.handlesAppointments,
-        handlesHumanHandoff: form.handlesHumanHandoff,
-        handoffNotifyEmail: form.handoffNotifyEmail,
-        handoffNotifyEmailAddress: form.handoffNotifyEmailAddress,
-        resultsDeliveryMethod: form.resultsDeliveryMethod,
-        resultsPortalUrl: form.resultsPortalUrl,
-        informacionImportante: form.informacionImportante ?? '',
+      const updated = await updateLabSettings(pendingChanges)
+      // Se conserva lo que se haya escrito mientras se guardaba.
+      setForm((prev) => {
+        const next = { ...updated }
+        for (const field of SETTINGS_FIELDS) {
+          if (normalized(prev[field]) !== normalized(form[field])) next[field] = prev[field]
+        }
+        return { ...prev, ...next }
       })
-      setForm(updated)
+      setSaved(updated)
       toast.success('Cambios guardados')
     } catch (err) {
       toast.error(err.message || 'No se pudieron guardar los cambios. Intentá de nuevo.')
@@ -132,7 +178,7 @@ export default function LabSettings() {
   if (loadError) {
     return (
       <LabLayout title="Configuración" userLabel="Error">
-        <div className="flex h-64 items-center justify-center text-sm text-red-400">{loadError}</div>
+        <ErrorState message={loadError} onRetry={retryLoad} />
       </LabLayout>
     )
   }
@@ -418,6 +464,18 @@ export default function LabSettings() {
           <Save size={16} />
           {saving ? 'Guardando…' : 'Guardar configuración'}
         </Button>
+
+        {/* El botón de arriba queda al final de un formulario largo: en el
+            celular era fácil irse sin guardar. Esta barra lo recuerda. */}
+        {dirty && (
+          <div className="toast-in sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/50 bg-[var(--surface)] p-3 shadow-lg">
+            <span className="text-sm text-[var(--text-strong)]">Tenés cambios sin guardar</span>
+            <Button type="submit" disabled={saving} className="px-4 py-2 text-xs">
+              <Save size={14} />
+              {saving ? 'Guardando…' : 'Guardar'}
+            </Button>
+          </div>
+        )}
       </form>
 
       <Card className="mt-6 p-6">

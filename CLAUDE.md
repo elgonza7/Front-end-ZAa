@@ -61,6 +61,7 @@ Dic 2026: la lista previa arranca con un bloque **obligatorio** (verificación e
 - **Landing** reescrita (16 dic 2026): capturas reales en `public/landing/*.webp` con datos de prueba reemplazados (no subir capturas con datos reales: es pública), planes leídos de `lib/pricing.js`.
 
 - **18 dic 2026 (auditoría pre-beta)**: Atención humana ya no saca las tomadas: quedan en "Tomadas" con "Abrir WhatsApp" y "Listo"; el DNI se ve grande con botón Copiar; refresco cada 30 s. `getHandoffQueue()` devuelve solo pendientes salvo `{ includeClaimed: true }` (el contador del menú y el Panel cuentan pendientes). `apiFetch`: sin red reintenta los GET una vez y muestra mensajes en castellano (nada de "Failed to fetch"); 502-504 → "el servidor se está reiniciando".
+- **Varias pestañas / cambiar de pantalla** (18 dic 2026): los errores de `apiFetch` traen `.status` (para distinguir 409). Autorizaciones/Tokens mandan `fromStatus` y descartan lecturas del polling que salieron antes del último cambio (`lastChangeAt`; si no, la orden "volvía" unos segundos). Obras sociales y Flujo guardan al salir de la pantalla/cerrar la pestaña (antes se perdía lo hecho en los últimos 0,7/1,5 s) y mandan solo lo cambiado / la versión; el Flujo muestra "se cambió desde otra pestaña" con "Cargar la versión nueva" / "Guardar la mía igual". Configuración manda solo los campos cambiados, avisa al cerrar la pestaña y muestra una barra fija "Tenés cambios sin guardar".
 
 ## UX / diseño
 

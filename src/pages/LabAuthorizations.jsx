@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ClipboardCheck,
   Phone,
@@ -106,10 +106,16 @@ export default function LabAuthorizations() {
   const [busyId, setBusyId] = useState(null)
   const [notifyItem, setNotifyItem] = useState(null)
   const toast = useToast()
+  // Una lectura que salió antes de un cambio hecho acá trae datos viejos: si
+  // llega después, se descarta (si no, la orden "volvía" a su estado anterior
+  // unos segundos y se podía tocar dos veces).
+  const lastChangeAt = useRef(0)
 
   const fetchItems = useCallback(() => {
+    const startedAt = Date.now()
     getAuthorizations()
       .then((data) => {
+        if (startedAt < lastChangeAt.current) return
         setItems(data)
         setError('')
       })
@@ -129,7 +135,8 @@ export default function LabAuthorizations() {
   async function changeStatus(item, status, message, extra) {
     setBusyId(item.id)
     try {
-      const updated = await updateAuthorizationStatus(item.id, status, extra)
+      const updated = await updateAuthorizationStatus(item.id, status, { fromStatus: item.status, ...extra })
+      lastChangeAt.current = Date.now()
       setItems((prev) => prev.map((i) => (i.id === updated.id ? updated : i)))
       if (updated.esperandoToken && !item.esperandoToken) {
         toast.success('Cargada. Esta obra social pide token: pasó a "Tokens".')
@@ -143,6 +150,7 @@ export default function LabAuthorizations() {
       }
     } catch (err) {
       toast.error(err.message || 'No se pudo actualizar. Intentá de nuevo.')
+      if (err.status === 409) fetchItems()
     } finally {
       setBusyId(null)
     }
@@ -256,7 +264,7 @@ export default function LabAuthorizations() {
                     <Field icon={FileText} label="Detalle" value={item.detalle} />
                   </div>
 
-                  <p className="text-xs text-[var(--muted)]">
+                  <p className="text-xs text-[var(--muted)] [overflow-wrap:anywhere]">
                     Último mensaje: "{item.lastMessage}" · {timeAgo(item.waitingSince)}
                   </p>
 
