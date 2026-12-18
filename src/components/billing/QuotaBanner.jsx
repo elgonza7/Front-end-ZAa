@@ -4,6 +4,7 @@ import { AlertTriangle, PauseCircle, X } from 'lucide-react'
 import { getLabProfile } from '../../api/labService.js'
 import { useVisiblePolling } from '../../lib/useVisiblePolling.js'
 import { quotaState, nextPlanName, CUSTOM_PLAN } from '../../lib/pricing.js'
+import { hasLabRole } from '../../lib/labRoles.js'
 
 // Aviso del cupo mensual del asistente (dic 2026, pedido de un cliente):
 // cuando se termina, el asistente se pausa (modo manual) en vez de seguir
@@ -82,7 +83,8 @@ export default function QuotaBanner() {
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        {!onBilling && (
+        {/* Solo Admin entra a Facturación; el resto del equipo ve el aviso igual. */}
+        {!onBilling && hasLabRole('ADMIN') && (
           <Link
             to="/dashboard/facturacion"
             className="press inline-flex items-center rounded-xl bg-gradient-to-r from-[var(--accent)] to-[#FCEABB] px-4 py-2 text-xs font-semibold text-black"

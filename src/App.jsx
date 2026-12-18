@@ -27,6 +27,8 @@ const LabIndicaciones = lazy(() => import('./pages/LabIndicaciones.jsx'))
 const LabAuthorizations = lazy(() => import('./pages/LabAuthorizations.jsx'))
 const LabPatients = lazy(() => import('./pages/LabPatients.jsx'))
 const LabTokens = lazy(() => import('./pages/LabTokens.jsx'))
+const LabTeam = lazy(() => import('./pages/LabTeam.jsx'))
+const JoinTeam = lazy(() => import('./pages/JoinTeam.jsx'))
 const AdminPanel = lazy(() => import('./pages/AdminPanel.jsx'))
 const AdminTenants = lazy(() => import('./pages/AdminTenants.jsx'))
 const AdminMetrics = lazy(() => import('./pages/AdminMetrics.jsx'))
@@ -55,6 +57,7 @@ export default function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/olvide-password" element={<ForgotPassword />} />
         <Route path="/restablecer-password" element={<ResetPassword />} />
+        <Route path="/unirme" element={<JoinTeam />} />
         <Route path="/cambiar-password" element={<RequireAuth><ChangePassword /></RequireAuth>} />
         <Route path="/configuracion-inicial" element={<RequireAuth role="lab"><LabOnboarding /></RequireAuth>} />
         <Route path="/caracteristicas" element={<Features />} />
@@ -75,6 +78,7 @@ export default function App() {
         <Route path="/dashboard/tokens" element={<RequireAuth role="lab"><LabTokens /></RequireAuth>} />
         <Route path="/dashboard/mensajes" element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard/flujo" element={<RequireAuth role="lab"><FlowBuilder /></RequireAuth>} />
+        <Route path="/dashboard/equipo" element={<RequireAuth role="lab"><LabTeam /></RequireAuth>} />
         <Route path="/dashboard/configuracion" element={<RequireAuth role="lab"><LabSettings /></RequireAuth>} />
         <Route path="/dashboard/conversaciones" element={<RequireAuth role="lab"><HandoffInbox /></RequireAuth>} />
         <Route path="/dashboard/facturacion" element={<RequireAuth role="lab"><LabBilling /></RequireAuth>} />

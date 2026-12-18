@@ -5,7 +5,7 @@ import LandingNavbar from '../components/layout/LandingNavbar.jsx'
 import Footer from '../components/layout/Footer.jsx'
 import Card from '../components/ui/Card.jsx'
 import Button from '../components/ui/Button.jsx'
-import { PLAN_PRICING, AVG_TOKENS_PER_INTERACTION_ESTIMATE, INTERACTIONS_PER_PATIENT_ESTIMATE, interactionsPerDay, patientsPerDay, CUSTOM_PLAN, customPlanMailto } from '../lib/pricing.js'
+import { PLAN_PRICING, AVG_TOKENS_PER_INTERACTION_ESTIMATE, INTERACTIONS_PER_PATIENT_ESTIMATE, interactionsPerDay, patientsLabel, teamLabel, CUSTOM_PLAN, customPlanMailto } from '../lib/pricing.js'
 import CustomPlanCard from '../components/billing/CustomPlanCard.jsx'
 
 // Estimación para recomendar un plan según cuántos pacientes por día
@@ -106,13 +106,15 @@ const PLAN_FEATURES = {
   ],
   Profesional: [
     'Todo lo del plan Básico',
-    'Más tokens mensuales',
+    'Más pacientes por día',
     'Métricas de preguntas frecuentes',
     'Atención humana con notificación por email',
+    'Equipo: hasta 3 usuarios más con roles (recepción, profesional, admin)',
   ],
   Premium: [
     'Todo lo del plan Profesional',
-    'Mayor volumen de tokens',
+    'Hasta 150 pacientes por día',
+    'Equipo: hasta 10 usuarios más con roles',
     'Soporte prioritario',
     'Descuentos por laboratorio adicional del mismo dueño',
   ],
@@ -199,10 +201,10 @@ export default function Pricing() {
               </div>
 
               <p className="mt-2 text-sm font-bold text-[var(--accent-soft)]">
-                ≈ {interactionsPerDay(plan.tokensLimit).toLocaleString()} interacciones por día
+                {patientsLabel(plan)}
               </p>
               <p className="text-xs text-[var(--muted)]">
-                Alcanza para ~{patientsPerDay(plan.tokensLimit).toLocaleString()} pacientes por día (estimado)
+                ≈ {interactionsPerDay(plan.tokensLimit).toLocaleString()} respuestas del asistente por día · {teamLabel(plan)}
               </p>
 
               <ul className="mt-5 flex-1 space-y-2.5">

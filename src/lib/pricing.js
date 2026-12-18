@@ -33,15 +33,34 @@
 // de comisión de cobro y ~US$ 2 de servidor/base por laboratorio): Básico
 // 42M (~280/día, IA ≤ US$ 20), Profesional 66M (~440/día, IA ≤ US$ 31),
 // Premium 140M (~930/día, IA ≤ US$ 66, deja ~US$ 42).
+//
+// 18 dic 2026 (pedido del dueño): 40 / 100 / 150 presentados por PACIENTES por
+// día — Básico hasta 20, Profesional 20 a 50, Premium 50 a 150, más de 150 "A
+// medida". Cupo = tope de pacientes × 30 días × ~50.000 tokens por paciente
+// (~10 respuestas + lectura de una foto; cubre a los que escriben 15 veces):
+// 30M / 75M / 225M. Con el cupo lleno la IA cuesta ~14 / 36 / 107 USD.
+// teamUsers: personas extra que el laboratorio puede invitar (pantalla Equipo).
 export const PLAN_PRICING = {
-  Básico: { setupFeeUSD: 25, priceUSD: 40, tokensLimit: 42_000_000 },
-  Profesional: { setupFeeUSD: 35, priceUSD: 80, tokensLimit: 66_000_000 },
-  Premium: { setupFeeUSD: 45, priceUSD: 120, tokensLimit: 140_000_000 },
+  Básico: { setupFeeUSD: 25, priceUSD: 40, tokensLimit: 30_000_000, patientsFrom: 0, patientsTo: 20, teamUsers: 0 },
+  Profesional: { setupFeeUSD: 35, priceUSD: 100, tokensLimit: 75_000_000, patientsFrom: 20, patientsTo: 50, teamUsers: 3 },
+  Premium: { setupFeeUSD: 45, priceUSD: 150, tokensLimit: 225_000_000, patientsFrom: 50, patientsTo: 150, teamUsers: 10 },
+}
+
+export function patientsLabel(plan) {
+  return plan.patientsFrom > 0
+    ? `De ${plan.patientsFrom} a ${plan.patientsTo} pacientes por día`
+    : `Hasta ${plan.patientsTo} pacientes por día`
+}
+
+export function teamLabel(plan) {
+  return plan.teamUsers > 0
+    ? `Equipo: hasta ${plan.teamUsers} usuarios más con roles`
+    : 'Una cuenta (sin usuarios de equipo)'
 }
 
 export const CONTACT_EMAIL = 'zeroautoapp@gmail.com'
 
-export const CUSTOM_PLAN = { name: 'A medida', fromPatientsPerDay: 250 }
+export const CUSTOM_PLAN = { name: 'A medida', fromPatientsPerDay: 150 }
 
 export function customPlanMailto() {
   const subject = encodeURIComponent('Plan a medida para mi laboratorio')
@@ -58,8 +77,9 @@ export function customPlanMailto() {
 // (profile.averageTokensPerInteraction) en vez de este número fijo.
 export const AVG_TOKENS_PER_INTERACTION_ESTIMATE = 5000
 
-// Un paciente promedio intercambia unos 4 mensajes con el asistente.
-export const INTERACTIONS_PER_PATIENT_ESTIMATE = 4
+// Dic 2026: ~10 respuestas por paciente (incluye fotos y a los que escriben
+// mucho) → ~50.000 tokens por paciente, misma cuenta que los cupos de arriba.
+export const INTERACTIONS_PER_PATIENT_ESTIMATE = 10
 
 // Orden de los planes, para recomendar "el siguiente" cuando se queda corto.
 export const PLAN_ORDER = Object.keys(PLAN_PRICING)

@@ -3,7 +3,7 @@ import Card from '../ui/Card.jsx'
 import { CUSTOM_PLAN, customPlanMailto } from '../../lib/pricing.js'
 
 // Cuarto plan (dic 2026, decisión del dueño): laboratorios grandes, de más
-// de ~250 pacientes por día que escriben. No se contrata solo: se arma con
+// de ~150 pacientes por día que escriben. No se contrata solo: se arma con
 // nosotros según el volumen, para que el costo de la IA no supere el precio.
 export default function CustomPlanCard({ className = '', compact = false }) {
   return (

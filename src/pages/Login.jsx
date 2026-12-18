@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { LogIn } from 'lucide-react'
 import Card from '../components/ui/Card.jsx'
 import Button from '../components/ui/Button.jsx'
@@ -8,7 +8,9 @@ import { login } from '../api/authService.js'
 import { getAuthToken, getAuthRole } from '../api/client.js'
 
 export default function Login() {
-  const [email, setEmail] = useState('')
+  const location = useLocation()
+  // Viene de aceptar una invitación del Equipo: el email ya cargado.
+  const [email, setEmail] = useState(() => location.state?.email || '')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')

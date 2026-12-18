@@ -9,6 +9,7 @@ const ROLE_KEY = 'zero_role'
 const LAB_ID_KEY = 'zero_lab_id'
 const MUST_CHANGE_PASSWORD_KEY = 'zero_must_change_password'
 const ONBOARDING_COMPLETED_KEY = 'zero_onboarding_completed'
+const LAB_ROLE_KEY = 'zero_lab_role'
 
 // "Mantener sesión iniciada": copia de la sesión en localStorage (sobrevive
 // a cerrar el navegador). La sesión activa de cada pestaña sigue viviendo en
@@ -82,6 +83,18 @@ export function setMustChangePassword(value) {
 // true por default: para roles/casos sin un laboratorio todavía resuelto
 // (admin, o el selector de cuenta con varios laboratorios) no tiene sentido
 // forzar el asistente de configuración inicial.
+// Rol en el equipo del laboratorio (ADMIN / PROFESIONAL / RECEPCION, ver
+// lib/labRoles.js). Viene en el login y se refresca con GET /lab/me.
+export function getLabRole() {
+  return sessionStorage.getItem(LAB_ROLE_KEY)
+}
+
+export function setLabRole(labRole) {
+  if (labRole) sessionStorage.setItem(LAB_ROLE_KEY, labRole)
+  else sessionStorage.removeItem(LAB_ROLE_KEY)
+  patchSavedSession({ labRole: labRole || null })
+}
+
 export function getOnboardingCompleted() {
   return sessionStorage.getItem(ONBOARDING_COMPLETED_KEY) !== 'false'
 }
@@ -95,11 +108,11 @@ export function setOnboardingCompleted(value) {
 // Guarda la sesión completa que devuelve POST /api/auth/login
 // ({ token, role, labId, mustChangePassword, onboardingCompleted }) — se
 // llama una sola vez, desde authService.login().
-export function setAuthSession({ token, role, labId, mustChangePassword, onboardingCompleted }, { remember } = {}) {
+export function setAuthSession({ token, role, labId, mustChangePassword, onboardingCompleted, labRole }, { remember } = {}) {
   if (remember === true && token) {
     localStorage.setItem(
       SAVED_SESSION_KEY,
-      JSON.stringify({ token, role, labId, mustChangePassword, onboardingCompleted: onboardingCompleted ?? true }),
+      JSON.stringify({ token, role, labId, mustChangePassword, onboardingCompleted: onboardingCompleted ?? true, labRole: labRole || null }),
     )
   } else if (remember === false || !token) {
     localStorage.removeItem(SAVED_SESSION_KEY)
@@ -109,12 +122,14 @@ export function setAuthSession({ token, role, labId, mustChangePassword, onboard
   else sessionStorage.removeItem(ROLE_KEY)
   if (labId) sessionStorage.setItem(LAB_ID_KEY, labId)
   else sessionStorage.removeItem(LAB_ID_KEY)
+  if (labRole) sessionStorage.setItem(LAB_ROLE_KEY, labRole)
+  else sessionStorage.removeItem(LAB_ROLE_KEY)
   setMustChangePassword(mustChangePassword)
   setOnboardingCompleted(onboardingCompleted ?? true)
 }
 
 export function clearAuthSession() {
-  setAuthSession({ token: null, role: null, labId: null, mustChangePassword: false, onboardingCompleted: true })
+  setAuthSession({ token: null, role: null, labId: null, mustChangePassword: false, onboardingCompleted: true, labRole: null })
 }
 
 // Si el token queda inválido o vencido (401), no tiene sentido mostrarle al

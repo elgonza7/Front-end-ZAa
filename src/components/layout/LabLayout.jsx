@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Navigate, useLocation } from 'react-router-dom'
 import DashboardLayout from './DashboardLayout.jsx'
 import TokenAlerts from '../authorizations/TokenAlerts.jsx'
 import QuotaBanner from '../billing/QuotaBanner.jsx'
-import { LAB_NAV_ITEMS } from '../../config/nav.js'
+import { LAB_NAV_ITEMS, LAB_EXTRA_ROUTES_MIN_ROLE } from '../../config/nav.js'
 import { getHandoffQueue } from '../../api/handoffService.js'
 import { getAuthorizations, AUTH_STATUS } from '../../api/authorizationsService.js'
 import { getLabProfile } from '../../api/labService.js'
-import { getAuthLabId } from '../../api/client.js'
+import { getAuthLabId, getLabRole, setLabRole } from '../../api/client.js'
+import { hasLabRole } from '../../lib/labRoles.js'
 import { useVisiblePolling } from '../../lib/useVisiblePolling.js'
 
 // Cada cuánto se vuelve a pedir la cola de atención humana. 45 s: un paciente
@@ -26,7 +28,11 @@ function loadLabName(labId) {
     labNameCache.set(
       labId,
       getLabProfile()
-        .then((profile) => profile.businessName || profile.name || null)
+        .then((profile) => {
+          // El rol puede haber cambiado desde el login (el admin lo cambió).
+          if (profile.myRole) setLabRole(profile.myRole)
+          return profile.businessName || profile.name || null
+        })
         .catch(() => {
           labNameCache.delete(labId)
           return null
@@ -47,13 +53,17 @@ export default function LabLayout({
   const [authorizationCount, setAuthorizationCount] = useState(0)
   const [tokenCount, setTokenCount] = useState(0)
   const [labName, setLabName] = useState(null)
+  const [labRole, setLabRoleState] = useState(() => getLabRole())
+  const location = useLocation()
 
   useEffect(() => {
     const labId = getAuthLabId()
     if (!labId) return undefined
     let active = true
     loadLabName(labId).then((name) => {
-      if (active) setLabName(name)
+      if (!active) return
+      setLabName(name)
+      setLabRoleState(getLabRole())
     })
     return () => {
       active = false
@@ -95,9 +105,17 @@ export default function LabLayout({
   }, [pendingTotal, title])
 
   const badges = { handoff: handoffCount, authorizations: authorizationCount, tokens: tokenCount }
-  const navItems = LAB_NAV_ITEMS.map((item) =>
+  const role = labRole || undefined
+  const navItems = LAB_NAV_ITEMS.filter((item) => hasLabRole(item.minRole, role)).map((item) =>
     item.badgeKey in badges ? { ...item, badge: badges[item.badgeKey] } : item,
   )
+
+  // Entró por link directo a una sección que su rol no ve: al Panel.
+  const routeMinRole =
+    LAB_NAV_ITEMS.find((item) => item.to === location.pathname)?.minRole ?? LAB_EXTRA_ROUTES_MIN_ROLE[location.pathname]
+  if (routeMinRole && !hasLabRole(routeMinRole, role)) {
+    return <Navigate to="/dashboard" replace />
+  }
 
   return (
     <DashboardLayout

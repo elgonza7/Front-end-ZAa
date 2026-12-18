@@ -14,7 +14,7 @@ import LandingNavbar from '../components/layout/LandingNavbar.jsx'
 import Footer from '../components/layout/Footer.jsx'
 import Card from '../components/ui/Card.jsx'
 import Button from '../components/ui/Button.jsx'
-import { PLAN_PRICING, interactionsPerDay } from '../lib/pricing.js'
+import { PLAN_PRICING, patientsLabel, teamLabel } from '../lib/pricing.js'
 import CustomPlanCard from '../components/billing/CustomPlanCard.jsx'
 
 // Página pública (dic 2026, actualizada a pedido del dueño). Las capturas de
@@ -81,7 +81,6 @@ const MORE_FEATURES = [
   },
 ]
 
-const formatInt = (n) => n.toLocaleString('es-AR')
 
 export default function Landing() {
   return (
@@ -200,11 +199,15 @@ export default function Landing() {
                 <ul className="space-y-2 text-sm text-[var(--text)]">
                   <li className="flex items-start gap-2">
                     <Check size={16} className="mt-0.5 shrink-0 text-[var(--accent)]" />
-                    ≈ {formatInt(interactionsPerDay(plan.tokensLimit))} respuestas por día
+                    {patientsLabel(plan)}
                   </li>
                   <li className="flex items-start gap-2">
                     <Check size={16} className="mt-0.5 shrink-0 text-[var(--accent)]" />
                     Autorizaciones, tokens, indicaciones y pacientes
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Check size={16} className="mt-0.5 shrink-0 text-[var(--accent)]" />
+                    {teamLabel(plan)}
                   </li>
                   <li className="flex items-start gap-2">
                     <Check size={16} className="mt-0.5 shrink-0 text-[var(--accent)]" />

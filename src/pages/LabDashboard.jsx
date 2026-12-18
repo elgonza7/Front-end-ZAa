@@ -15,6 +15,7 @@ import { getHandoffQueue } from '../api/handoffService.js'
 import { getAuthorizations, AUTH_STATUS } from '../api/authorizationsService.js'
 import { getConnection } from '../api/whatsappService.js'
 import { AVG_TOKENS_PER_INTERACTION_ESTIMATE } from '../lib/pricing.js'
+import { hasLabRole } from '../lib/labRoles.js'
 
 export function PanelTutorial() {
   return (
@@ -152,7 +153,9 @@ export default function LabDashboard() {
       getTokenUsageHistory(),
       getFaqRanking(),
       getHandoffQueue(),
-      getConnection(),
+      // La conexión de WhatsApp es solo para Admin (el resto del equipo no la
+      // ve): para ellos se asume conectado y no se muestra "Conectar WhatsApp".
+      hasLabRole('ADMIN') ? getConnection() : Promise.resolve({ connected: true }),
       getPatientsPerDay(),
       getMessagesByHour(),
     ])
@@ -318,11 +321,13 @@ export default function LabDashboard() {
           <Card className="p-5">
             <div className="flex items-center justify-between">
               <p className="text-sm font-semibold text-[var(--text-strong)]">Asistente de WhatsApp</p>
-              <Switch
-                checked={profile.botActive}
-                onChange={handleToggleBot}
-                label="Activar asistente de WhatsApp"
-              />
+              {hasLabRole('PROFESIONAL') && (
+                <Switch
+                  checked={profile.botActive}
+                  onChange={handleToggleBot}
+                  label="Activar asistente de WhatsApp"
+                />
+              )}
             </div>
             <p className="mt-3 text-xs text-[var(--muted)]">
               {profile.botActive
