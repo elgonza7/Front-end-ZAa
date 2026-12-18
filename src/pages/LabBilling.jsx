@@ -5,6 +5,7 @@ import Card from '../components/ui/Card.jsx'
 import PageLoader from '../components/ui/PageLoader.jsx'
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
 import { useToast } from '../lib/toastContext.js'
+import CustomPlanCard from '../components/billing/CustomPlanCard.jsx'
 import Badge from '../components/ui/Badge.jsx'
 import Button from '../components/ui/Button.jsx'
 import Switch from '../components/ui/Switch.jsx'
@@ -351,7 +352,7 @@ export default function LabBilling() {
             reactiva al instante.
           </p>
           {planError && <p className="mt-2 text-xs text-red-400">{planError}</p>}
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {Object.entries(PLAN_PRICING).map(([planName, plan]) => {
               const isCurrent = planName === billing.plan
               return (
@@ -386,6 +387,7 @@ export default function LabBilling() {
                 </div>
               )
             })}
+            <CustomPlanCard compact />
           </div>
 
           <div className="mt-4 space-y-1.5 border-t border-[var(--border)] pt-4">

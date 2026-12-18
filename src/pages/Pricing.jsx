@@ -5,7 +5,8 @@ import LandingNavbar from '../components/layout/LandingNavbar.jsx'
 import Footer from '../components/layout/Footer.jsx'
 import Card from '../components/ui/Card.jsx'
 import Button from '../components/ui/Button.jsx'
-import { PLAN_PRICING, AVG_TOKENS_PER_INTERACTION_ESTIMATE, INTERACTIONS_PER_PATIENT_ESTIMATE, interactionsPerDay, patientsPerDay } from '../lib/pricing.js'
+import { PLAN_PRICING, AVG_TOKENS_PER_INTERACTION_ESTIMATE, INTERACTIONS_PER_PATIENT_ESTIMATE, interactionsPerDay, patientsPerDay, CUSTOM_PLAN, customPlanMailto } from '../lib/pricing.js'
+import CustomPlanCard from '../components/billing/CustomPlanCard.jsx'
 
 // Estimación para recomendar un plan según cuántos pacientes por día
 // escriben por WhatsApp: ~7.500 tokens promedio por conversación completa
@@ -21,14 +22,15 @@ const CALCULATOR_MAX_CONTACTS = 500
 function recommendPlan(dailyContacts) {
   const needed = dailyContacts * 30 * TOKENS_PER_CONTACT_ESTIMATE
   const fits = Object.entries(PLAN_PRICING).find(([, plan]) => plan.tokensLimit >= needed)
-  return fits ? fits[0] : 'Premium'
+  return fits ? fits[0] : CUSTOM_PLAN.name
 }
 
 function PlanCalculator() {
   const [dailyContacts, setDailyContacts] = useState(5)
   const recommended = recommendPlan(dailyContacts)
   const estimatedPerDay = dailyContacts * INTERACTIONS_PER_PATIENT_ESTIMATE
-  const recommendedPerDay = interactionsPerDay(PLAN_PRICING[recommended].tokensLimit)
+  const isCustom = !PLAN_PRICING[recommended]
+  const recommendedPerDay = isCustom ? 0 : interactionsPerDay(PLAN_PRICING[recommended].tokensLimit)
 
   return (
     <Card className="p-6">
@@ -67,10 +69,21 @@ function PlanCalculator() {
       <div className="mt-5 rounded-xl border border-[var(--accent)]/30 bg-[var(--accent)]/5 p-4">
         <p className="text-xs text-[var(--muted)]">Plan recomendado</p>
         <p className="mt-1 text-lg font-bold text-[var(--text-strong)]">{recommended}</p>
-        <p className="mt-1 text-xs text-[var(--muted)]">
-          Con ~{estimatedPerDay.toLocaleString()} interacciones por día, entra dentro de las
-          ~{recommendedPerDay.toLocaleString()} interacciones por día que incluye {recommended}.
-        </p>
+        {isCustom ? (
+          <p className="mt-1 text-xs text-[var(--muted)]">
+            Con ~{estimatedPerDay.toLocaleString()} interacciones por día te conviene un plan armado a tu
+            volumen.{' '}
+            <a href={customPlanMailto()} className="font-semibold text-[var(--accent)] hover:underline">
+              Escribinos
+            </a>
+            .
+          </p>
+        ) : (
+          <p className="mt-1 text-xs text-[var(--muted)]">
+            Con ~{estimatedPerDay.toLocaleString()} interacciones por día, entra dentro de las
+            ~{recommendedPerDay.toLocaleString()} interacciones por día que incluye {recommended}.
+          </p>
+        )}
       </div>
 
       <p className="mt-3 text-xs text-[var(--muted)]">
@@ -156,8 +169,8 @@ export default function Pricing() {
         </p>
       </section>
 
-      <section className="mx-auto max-w-6xl px-6 pb-16">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <section className="mx-auto max-w-7xl px-6 pb-16">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
           {Object.entries(PLAN_PRICING).map(([planName, plan]) => (
             <Card
               key={planName}
@@ -214,6 +227,7 @@ export default function Pricing() {
               </Button>
             </Card>
           ))}
+          <CustomPlanCard />
         </div>
       </section>
 

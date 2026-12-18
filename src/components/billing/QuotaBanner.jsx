@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { AlertTriangle, PauseCircle, X } from 'lucide-react'
 import { getLabProfile } from '../../api/labService.js'
 import { useVisiblePolling } from '../../lib/useVisiblePolling.js'
-import { quotaState, nextPlanName } from '../../lib/pricing.js'
+import { quotaState, nextPlanName, CUSTOM_PLAN } from '../../lib/pricing.js'
 
 // Aviso del cupo mensual del asistente (dic 2026, pedido de un cliente):
 // cuando se termina, el asistente se pausa (modo manual) en vez de seguir
@@ -36,7 +36,10 @@ export default function QuotaBanner() {
   // El aviso de "casi" se puede cerrar; el de "agotado" no.
   if (state.level === 'warning' && dismissed) return null
 
-  const next = nextPlanName(profile.planName)
+  const nextName = nextPlanName(profile.planName)
+  // Desde Premium, lo siguiente es "A medida": no es instantáneo, se arma con nosotros.
+  const customNext = nextName === CUSTOM_PLAN.name
+  const next = customNext ? null : nextName
   const onBilling = location.pathname === '/dashboard/facturacion'
   const exhausted = state.level === 'exhausted'
 
@@ -61,7 +64,9 @@ export default function QuotaBanner() {
                 Los mensajes de tus pacientes siguen llegando a tu WhatsApp y los responde tu equipo, como antes de
                 usar el asistente. <strong>No se cobra nada extra.</strong> Vuelve a responder solo el{' '}
                 {formatResetDate(profile.tokensResetAt)}
-                {next ? <>, o al instante si pasás al plan <strong>{next}</strong> (así el mes que viene no te quedás sin cupo).</> : '.'}
+                {next ? <>, o al instante si pasás al plan <strong>{next}</strong> (así el mes que viene no te quedás sin cupo).</> : null}
+                {customNext ? <>. Para tu volumen te conviene un plan <strong>a medida</strong>: escribinos desde Facturación.</> : null}
+                {!next && !customNext ? '.' : null}
               </p>
             </>
           ) : (
@@ -70,6 +75,7 @@ export default function QuotaBanner() {
               <p className="mt-1 text-[var(--text)]">
                 Si se terminan, el asistente se pausa hasta el {formatResetDate(profile.tokensResetAt)} y tu equipo responde a
                 mano (sin cobros extra).{next ? <> Para que no pase, te recomendamos el plan <strong>{next}</strong>.</> : null}
+                {customNext ? <> Para tu volumen te conviene un plan <strong>a medida</strong>.</> : null}
               </p>
             </>
           )}

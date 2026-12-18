@@ -15,6 +15,7 @@ import Footer from '../components/layout/Footer.jsx'
 import Card from '../components/ui/Card.jsx'
 import Button from '../components/ui/Button.jsx'
 import { PLAN_PRICING, interactionsPerDay } from '../lib/pricing.js'
+import CustomPlanCard from '../components/billing/CustomPlanCard.jsx'
 
 // Página pública (dic 2026, actualizada a pedido del dueño). Las capturas de
 // public/landing/ son del panel real con datos de prueba: nombres, DNI y
@@ -172,11 +173,11 @@ export default function Landing() {
         <div className="text-center">
           <h2 className="text-3xl font-bold text-[var(--text-strong)]">Planes</h2>
           <p className="mx-auto mt-3 max-w-xl text-sm text-[var(--muted)]">
-            Precios en dólares, por mes. Se paga una habilitación única al empezar. Sin cobros extra si un día
-            hay más mensajes de lo normal.
+            Precios en dólares, por mes. Se paga una habilitación única al empezar. Nunca hay cobros extra:
+            si se termina el cupo del mes, el asistente se pausa y tu equipo responde a mano.
           </p>
         </div>
-        <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
+        <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
           {Object.entries(PLAN_PRICING).map(([name, plan]) => {
             const featured = name === 'Profesional'
             return (
@@ -213,6 +214,7 @@ export default function Landing() {
               </Card>
             )
           })}
+          <CustomPlanCard />
         </div>
         <p className="mt-6 text-center text-sm">
           <Link to="/precios" className="text-[var(--accent)] hover:underline">

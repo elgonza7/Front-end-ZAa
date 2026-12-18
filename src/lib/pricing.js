@@ -20,10 +20,28 @@
 // (~400 / 800 / 1.600) y sacar el cobro de excedente. Cupo mensual = por día
 // × 30 × AVG_TOKENS_PER_INTERACTION_ESTIMATE. Mismos números en
 // Zero/src/Zero.Infrastructure/Data/DbSeeder.cs (la fuente real del backend).
+//
+// Dic 2026 (decisión del dueño, con el cupo ya como tope duro): 40 / 80 / 120
+// con cupos de 45M / 90M / 140M (~300 / 600 / 930 respuestas por día). Cuenta
+// hecha con el prompt real medido (~5.300 tokens por respuesta) y Gemini 3.5
+// Flash-Lite (US$ 0,30 entrada / 2,50 salida por millón ≈ US$ 0,0025 por
+// respuesta): con el cupo lleno la IA cuesta ~22 / 44 / 66 USD, ~55% del
+// precio, el resto cubre Render, base, Vercel y comisiones. Laboratorios más
+// grandes: plan "A medida" (CUSTOM_PLAN), no autoservicio.
 export const PLAN_PRICING = {
-  Básico: { setupFeeUSD: 25, priceUSD: 35, tokensLimit: 60_000_000 },
-  Profesional: { setupFeeUSD: 35, priceUSD: 65, tokensLimit: 120_000_000 },
-  Premium: { setupFeeUSD: 45, priceUSD: 90, tokensLimit: 240_000_000 },
+  Básico: { setupFeeUSD: 25, priceUSD: 40, tokensLimit: 45_000_000 },
+  Profesional: { setupFeeUSD: 35, priceUSD: 80, tokensLimit: 90_000_000 },
+  Premium: { setupFeeUSD: 45, priceUSD: 120, tokensLimit: 140_000_000 },
+}
+
+export const CONTACT_EMAIL = 'zeroautoapp@gmail.com'
+
+export const CUSTOM_PLAN = { name: 'A medida', fromPatientsPerDay: 250 }
+
+export function customPlanMailto() {
+  const subject = encodeURIComponent('Plan a medida para mi laboratorio')
+  const body = encodeURIComponent('Hola, somos [nombre del laboratorio]. Nos escriben unos [cantidad] pacientes por día por WhatsApp.')
+  return `mailto:${CONTACT_EMAIL}?subject=${subject}&body=${body}`
 }
 
 // Cuánto gasta en promedio UNA interacción (un mensaje de respuesta del
@@ -41,9 +59,11 @@ export const INTERACTIONS_PER_PATIENT_ESTIMATE = 4
 // Orden de los planes, para recomendar "el siguiente" cuando se queda corto.
 export const PLAN_ORDER = Object.keys(PLAN_PRICING)
 
+// Después de Premium se recomienda el plan "A medida".
 export function nextPlanName(current) {
   const i = PLAN_ORDER.indexOf(current)
-  return i >= 0 && i < PLAN_ORDER.length - 1 ? PLAN_ORDER[i + 1] : null
+  if (i < 0) return null
+  return i < PLAN_ORDER.length - 1 ? PLAN_ORDER[i + 1] : CUSTOM_PLAN.name
 }
 
 // Desde dic 2026 el cupo es un tope: al llegar al 100% el asistente se pausa
