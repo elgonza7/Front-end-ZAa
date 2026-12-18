@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Headset, Phone, CheckCircle2, FileText, IdCard } from 'lucide-react'
+import { Headset, Phone, CheckCircle2, FileText, IdCard, Copy, MessageCircle, Check } from 'lucide-react'
 import LabLayout from '../components/layout/LabLayout.jsx'
 import Card from '../components/ui/Card.jsx'
 import PageLoader from '../components/ui/PageLoader.jsx'
@@ -8,7 +8,8 @@ import { useToast } from '../lib/toastContext.js'
 import Badge from '../components/ui/Badge.jsx'
 import Button from '../components/ui/Button.jsx'
 import HelpButton from '../components/ui/HelpButton.jsx'
-import { getHandoffQueue, claimConversation } from '../api/handoffService.js'
+import { getHandoffQueue, claimConversation, resolveConversation, isPendingHandoff } from '../api/handoffService.js'
+import { useVisiblePolling } from '../lib/useVisiblePolling.js'
 
 export function AtencionHumanaTutorial() {
   return (
@@ -39,9 +40,14 @@ export function AtencionHumanaTutorial() {
           El paciente pidió ver su resultado y ya dio nombre y DNI en la conversación. El bot{' '}
           <strong>sigue respondiendo normal</strong> — esto es solo un aviso para que alguien le
           envíe el portal, el PDF o el aviso manual (según cómo tengas configurada la entrega de
-          resultados). Tocá "Ya se lo envié" cuando lo hagas.
+          resultados). El DNI aparece grande con un botón para copiarlo. Tocá "Tomar" para
+          que tus compañeros sepan que ya lo está viendo alguien, y "Listo" cuando se lo mandes.
         </p>
       </div>
+      <p className="text-xs text-[var(--muted)]">
+        Las conversaciones tomadas <strong>no desaparecen</strong>: quedan abajo, marcadas como
+        "Tomada", hasta que tocás "Listo" (o pasan 24 horas).
+      </p>
       <p className="text-xs text-[var(--muted)]">
         Lo mismo pasa con cualquier paciente: si le escribís vos desde el celular, el bot no se
         mete en esa conversación por 45 minutos. Los pedidos para autorizar estudios con la obra
@@ -86,18 +92,23 @@ function timeAgo(isoString) {
 export default function HandoffInbox() {
   const [queue, setQueue] = useState([])
   const [loading, setLoading] = useState(true)
-  const [claimingId, setClaimingId] = useState(null)
+  const [busyId, setBusyId] = useState(null)
   const [error, setError] = useState('')
   const toast = useToast()
 
   function fetchQueue() {
-    getHandoffQueue()
+    getHandoffQueue({ includeClaimed: true })
       .then(setQueue)
       .catch((err) => setError(err.message || 'Revisá tu conexión e intentá de nuevo.'))
       .finally(() => setLoading(false))
   }
 
   useEffect(fetchQueue, [])
+
+  // Refresco silencioso: si un compañero toma o termina una, se ve sin recargar.
+  useVisiblePolling(() => {
+    getHandoffQueue({ includeClaimed: true }).then(setQueue).catch(() => {})
+  }, 30000)
 
   function retryQueue() {
     setLoading(true)
@@ -109,16 +120,44 @@ export default function HandoffInbox() {
     const id = conv.id
     // Se abre ANTES del await: si no, el navegador lo bloquea como popup.
     if (openChat) window.open(`https://wa.me/${conv.phone}`, '_blank', 'noopener,noreferrer')
-    setClaimingId(id)
+    setBusyId(id)
     try {
       await claimConversation(id)
-      setQueue((prev) => prev.filter((conv) => conv.id !== id))
+      // Ya no desaparece: queda marcada como tomada (abajo de las pendientes).
+      const claimedAt = new Date().toISOString()
+      setQueue((prev) => prev.map((c) => (c.id === id ? { ...c, status: 'CLAIMED', claimedAt } : c)))
     } catch (err) {
       toast.error(err.message || 'No se pudo tomar la conversación. Intentá de nuevo.')
+      fetchQueue()
     } finally {
-      setClaimingId(null)
+      setBusyId(null)
     }
   }
+
+  async function handleResolve(conv) {
+    setBusyId(conv.id)
+    try {
+      await resolveConversation(conv.id)
+      setQueue((prev) => prev.filter((c) => c.id !== conv.id))
+      toast.success('Listo, se sacó de Atención humana.')
+    } catch (err) {
+      toast.error(err.message || 'No se pudo marcar como lista. Intentá de nuevo.')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  async function copyDni(dni) {
+    try {
+      await navigator.clipboard.writeText(dni)
+      toast.success('DNI copiado')
+    } catch {
+      toast.error('No se pudo copiar. Seleccionalo y copialo a mano.')
+    }
+  }
+
+  const pending = queue.filter(isPendingHandoff)
+  const claimed = queue.filter((c) => !isPendingHandoff(c))
 
   return (
     <LabLayout
@@ -144,46 +183,94 @@ export default function HandoffInbox() {
         </Card>
       ) : (
         <div className="space-y-3">
-          {queue.map((conv) => {
-            const resultsRequest = isResultsRequest(conv)
-            return (
-              <Card key={conv.id} className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-start gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg)] text-[var(--accent)]">
-                    {resultsRequest ? <FileText size={18} /> : <Headset size={18} />}
-                  </div>
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-semibold text-[var(--text-strong)]">{conv.patientName}</p>
-                      <Badge variant={resultsRequest ? 'gold' : 'neutral'}>
-                        {handoffLabel(conv)}
-                      </Badge>
-                    </div>
-                    <p className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--muted)]">
-                      <Phone size={12} /> {conv.phone}
-                    </p>
-                    {resultsRequest && conv.dni && (
-                      <p className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--muted)]">
-                        <IdCard size={12} /> DNI {conv.dni}
-                      </p>
-                    )}
-                    <p className="mt-1.5 max-w-xl text-sm text-[var(--text)]">"{conv.lastMessage}"</p>
-                    <p className="mt-1 text-xs text-[var(--muted)]">Esperando {timeAgo(conv.waitingSince)}</p>
-                  </div>
-                </div>
-
-                <Button
-                  className="shrink-0 px-4 py-2 text-xs"
-                  disabled={claimingId === conv.id}
-                  onClick={() => handleClaim(conv, !resultsRequest)}
-                >
-                  {claimingId === conv.id ? 'Tomando…' : resultsRequest ? 'Ya se lo envié' : 'Tomar conversación'}
-                </Button>
-              </Card>
-            )
-          })}
+          {pending.map((conv) => (
+            <HandoffCard key={conv.id} conv={conv} busy={busyId === conv.id} onClaim={handleClaim} onResolve={handleResolve} onCopyDni={copyDni} />
+          ))}
+          {pending.length === 0 && (
+            <p className="flex items-center gap-2 px-1 text-sm text-[var(--muted)]">
+              <CheckCircle2 size={16} className="text-emerald-400" /> No hay nadie esperando.
+            </p>
+          )}
+          {claimed.length > 0 && (
+            <>
+              <h2 className="px-1 pt-3 text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+                Tomadas ({claimed.length})
+              </h2>
+              {claimed.map((conv) => (
+                <HandoffCard key={conv.id} conv={conv} busy={busyId === conv.id} onClaim={handleClaim} onResolve={handleResolve} onCopyDni={copyDni} />
+              ))}
+            </>
+          )}
         </div>
       )}
     </LabLayout>
+  )
+}
+
+function HandoffCard({ conv, busy, onClaim, onResolve, onCopyDni }) {
+  const resultsRequest = isResultsRequest(conv)
+  const claimed = !isPendingHandoff(conv)
+  return (
+    <Card className={`flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between ${claimed ? 'opacity-80' : ''}`}>
+      <div className="flex min-w-0 items-start gap-3">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg)] text-[var(--accent)]">
+          {resultsRequest ? <FileText size={18} /> : <Headset size={18} />}
+        </div>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm font-semibold text-[var(--text-strong)]">{conv.patientName}</p>
+            <Badge variant={resultsRequest ? 'gold' : 'neutral'}>{handoffLabel(conv)}</Badge>
+            {claimed && (
+              <Badge variant="success">
+                <Check size={12} /> Tomada {conv.claimedAt ? timeAgo(conv.claimedAt) : ''}
+              </Badge>
+            )}
+          </div>
+          <p className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--muted)]">
+            <Phone size={12} /> {conv.phone}
+          </p>
+          {conv.dni && (
+            <div className="mt-2 inline-flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5">
+              <IdCard size={16} className="text-[var(--accent)]" />
+              <span className="text-xs text-[var(--muted)]">DNI</span>
+              <span className="select-all font-mono text-base font-semibold tracking-wide text-[var(--text-strong)]">{conv.dni}</span>
+              <button
+                type="button"
+                onClick={() => onCopyDni(conv.dni)}
+                className="press ml-1 rounded-md p-1 text-[var(--muted)] hover:bg-[var(--surface)] hover:text-[var(--text-strong)]"
+                aria-label="Copiar DNI"
+                title="Copiar DNI"
+              >
+                <Copy size={14} />
+              </button>
+            </div>
+          )}
+          <p className="mt-1.5 max-w-xl break-words text-sm text-[var(--text)]">"{conv.lastMessage}"</p>
+          <p className="mt-1 text-xs text-[var(--muted)]">Pidió {timeAgo(conv.waitingSince)}</p>
+        </div>
+      </div>
+
+      <div className="flex shrink-0 flex-wrap gap-2">
+        {claimed ? (
+          <>
+            <a
+              href={`https://wa.me/${conv.phone}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="press inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] px-4 py-2 text-xs font-medium text-[var(--text-strong)] hover:bg-[var(--surface)]"
+            >
+              <MessageCircle size={14} /> Abrir WhatsApp
+            </a>
+            <Button className="px-4 py-2 text-xs" disabled={busy} onClick={() => onResolve(conv)}>
+              {busy ? 'Guardando…' : 'Listo'}
+            </Button>
+          </>
+        ) : (
+          <Button className="px-4 py-2 text-xs" disabled={busy} onClick={() => onClaim(conv, true)}>
+            {busy ? 'Tomando…' : 'Tomar conversación'}
+          </Button>
+        )}
+      </div>
+    </Card>
   )
 }

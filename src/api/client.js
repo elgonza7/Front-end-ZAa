@@ -148,6 +148,9 @@ export function initCrossTabAuthSync() {
   })
 }
 
+const NETWORK_ERROR_MESSAGE =
+  'No se pudo conectar con el servidor. Revisá tu conexión a internet e intentá de nuevo en unos segundos.'
+
 // Thin fetch wrapper: JSON in/out, bearer token auto-attached, JWT ready for
 // the [Authorize] endpoints described in the architecture doc.
 export async function apiFetch(path, options = {}) {
@@ -160,7 +163,7 @@ export async function apiFetch(path, options = {}) {
   // caller no alcanza para evitar esto porque igual heredaba el default.
   const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const request = () => fetch(`${API_BASE_URL}${path}`, {
     ...options,
     // Nunca reusar una respuesta cacheada por el navegador: la URL de un GET
     // (ej. /lab/me) es la misma para cualquier cuenta, y el caché HTTP no
@@ -174,6 +177,26 @@ export async function apiFetch(path, options = {}) {
       ...options.headers,
     },
   })
+
+  // Sin red, o el servidor reiniciando (deploy en Render): fetch tira un
+  // TypeError en inglés ("Failed to fetch"). Las lecturas se reintentan una
+  // vez a los 2 s; las escrituras no (podrían guardarse dos veces).
+  const method = (options.method || 'GET').toUpperCase()
+  let response
+  try {
+    response = await request()
+  } catch {
+    if (method === 'GET') {
+      await new Promise((resolve) => setTimeout(resolve, 2000))
+      try {
+        response = await request()
+      } catch {
+        throw new Error(NETWORK_ERROR_MESSAGE)
+      }
+    } else {
+      throw new Error(NETWORK_ERROR_MESSAGE)
+    }
+  }
 
   if (!response.ok) {
     if (response.status === 401) {
@@ -206,6 +229,14 @@ async function extractErrorMessage(response, path) {
     }
   }
 
+  // Render/proxy caído (502/503/504): suele venir una página HTML, no un
+  // mensaje para mostrar.
+  if (response.status >= 502 && response.status <= 504) {
+    return 'El servidor se está reiniciando. Esperá unos segundos e intentá de nuevo.'
+  }
+  if (raw && raw.trimStart().startsWith('<')) {
+    return `Ocurrió un error (${response.status}). Intentá de nuevo en unos segundos.`
+  }
   return raw || response.statusText || `Error ${response.status} en ${path}`
 }
 
