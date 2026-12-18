@@ -28,9 +28,14 @@
 // respuesta): con el cupo lleno la IA cuesta ~22 / 44 / 66 USD, ~55% del
 // precio, el resto cubre Render, base, Vercel y comisiones. Laboratorios más
 // grandes: plan "A medida" (CUSTOM_PLAN), no autoservicio.
+// Ajuste del mismo día (pedido del dueño: el Básico tiene que dejar al menos
+// US$ 15 y el Profesional ~la mitad, aun con el cupo lleno, después de ~8%
+// de comisión de cobro y ~US$ 2 de servidor/base por laboratorio): Básico
+// 42M (~280/día, IA ≤ US$ 20), Profesional 66M (~440/día, IA ≤ US$ 31),
+// Premium 140M (~930/día, IA ≤ US$ 66, deja ~US$ 42).
 export const PLAN_PRICING = {
-  Básico: { setupFeeUSD: 25, priceUSD: 40, tokensLimit: 45_000_000 },
-  Profesional: { setupFeeUSD: 35, priceUSD: 80, tokensLimit: 90_000_000 },
+  Básico: { setupFeeUSD: 25, priceUSD: 40, tokensLimit: 42_000_000 },
+  Profesional: { setupFeeUSD: 35, priceUSD: 80, tokensLimit: 66_000_000 },
   Premium: { setupFeeUSD: 45, priceUSD: 120, tokensLimit: 140_000_000 },
 }
 
