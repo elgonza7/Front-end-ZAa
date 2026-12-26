@@ -43,7 +43,7 @@ export function ToastProvider({ children }) {
     <ToastContext.Provider value={api}>
       {children}
       <div
-        className="pointer-events-none fixed bottom-4 right-4 z-[60] flex w-[calc(100%-2rem)] max-w-sm flex-col gap-2"
+        className="pointer-events-none fixed right-4 z-[60] max-lg:top-16 lg:bottom-4 flex w-[calc(100%-2rem)] max-w-sm flex-col gap-2"
         aria-live="polite"
       >
         {toasts.map(({ id, message, variant }) => (

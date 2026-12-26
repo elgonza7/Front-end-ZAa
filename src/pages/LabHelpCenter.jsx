@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Mail, Send, CheckCircle2, ChevronDown, GraduationCap } from 'lucide-react'
 import LabLayout from '../components/layout/LabLayout.jsx'
+import { useIsMobile } from '../lib/useIsMobile.js'
 import Card from '../components/ui/Card.jsx'
 import { useToast } from '../lib/toastContext.js'
 import Button from '../components/ui/Button.jsx'
@@ -85,7 +86,9 @@ const TUTORIAL_ITEMS = [
 ]
 
 function TutorialAccordion() {
-  const [openIndex, setOpenIndex] = useState(0)
+  const isMobile = useIsMobile()
+  // En el celular arranca todo plegado, para ver la lista entera.
+  const [openIndex, setOpenIndex] = useState(isMobile ? null : 0)
 
   return (
     <div className="divide-y divide-[var(--border)]">
@@ -146,7 +149,7 @@ export default function LabHelpCenter() {
 
   return (
     <LabLayout title="Centro de Ayuda" subtitle="Contactanos o dejanos tu feedback sobre la plataforma">
-      <Card className="mb-6 p-6">
+      <Card className="mb-6 p-6 max-lg:mt-4">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg)] text-[var(--accent)]">
             <GraduationCap size={18} />

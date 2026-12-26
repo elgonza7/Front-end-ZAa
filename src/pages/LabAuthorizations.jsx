@@ -29,6 +29,9 @@ import ErrorState from '../components/ui/ErrorState.jsx'
 import { useToast } from '../lib/toastContext.js'
 import { useVisiblePolling } from '../lib/useVisiblePolling.js'
 import { Link } from 'react-router-dom'
+import { useIsMobile } from '../lib/useIsMobile.js'
+import { notifyPendingChanged } from '../lib/pendingEvents.js'
+import MobileOrders from '../components/mobile/MobileOrders.jsx'
 import { getAuthorizations, updateAuthorizationStatus, AUTH_STATUS } from '../api/authorizationsService.js'
 
 const POLL_MS = 45_000
@@ -106,6 +109,7 @@ export default function LabAuthorizations() {
   const [busyId, setBusyId] = useState(null)
   const [notifyItem, setNotifyItem] = useState(null)
   const toast = useToast()
+  const isMobile = useIsMobile()
   // Una lectura que salió antes de un cambio hecho acá trae datos viejos: si
   // llega después, se descarta (si no, la orden "volvía" a su estado anterior
   // unos segundos y se podía tocar dos veces).
@@ -132,6 +136,7 @@ export default function LabAuthorizations() {
     fetchItems()
   }
 
+  // Devuelve true si se guardó (en el celular, para cerrar el detalle).
   async function changeStatus(item, status, message, extra) {
     setBusyId(item.id)
     try {
@@ -148,9 +153,12 @@ export default function LabAuthorizations() {
       if (status === AUTH_STATUS.done || (status === AUTH_STATUS.loaded && item.status === AUTH_STATUS.pending)) {
         setNotifyItem(updated)
       }
+      notifyPendingChanged()
+      return true
     } catch (err) {
       toast.error(err.message || 'No se pudo actualizar. Intentá de nuevo.')
       if (err.status === 409) fetchItems()
+      return false
     } finally {
       setBusyId(null)
     }
@@ -171,15 +179,42 @@ export default function LabAuthorizations() {
   const visible = listed.filter((i) => i.status === tab)
   const waitingTokens = items.length - listed.length
 
+  const notifyModal = notifyItem && <NotifyModal key={notifyItem.id} item={notifyItem} onClose={() => setNotifyItem(null)} />
+  const help = (
+    <HelpButton title="Cómo funcionan las autorizaciones">
+      <AutorizacionesTutorial />
+    </HelpButton>
+  )
+
+  if (isMobile) {
+    return (
+      <MobileOrders
+        help={help}
+        tabs={TABS}
+        tab={tab}
+        setTab={setTab}
+        counts={counts}
+        items={items}
+        listed={listed}
+        waitingTokens={waitingTokens}
+        loading={loading}
+        error={error}
+        onRetry={retry}
+        busyId={busyId}
+        changeStatus={changeStatus}
+        onCopy={handleCopy}
+        onNotify={setNotifyItem}
+      >
+        {notifyModal}
+      </MobileOrders>
+    )
+  }
+
   return (
     <LabLayout
       title="Autorizaciones"
       subtitle="Órdenes que el asistente dejó listas para cargar y autorizar con la obra social"
-      headerActions={
-        <HelpButton title="Cómo funcionan las autorizaciones">
-          <AutorizacionesTutorial />
-        </HelpButton>
-      }
+      headerActions={help}
     >
       {loading ? (
         <PageLoader />
@@ -330,7 +365,7 @@ export default function LabAuthorizations() {
           )}
         </div>
       )}
-      {notifyItem && <NotifyModal key={notifyItem.id} item={notifyItem} onClose={() => setNotifyItem(null)} />}
+      {notifyModal}
     </LabLayout>
   )
 }

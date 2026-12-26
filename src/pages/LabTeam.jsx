@@ -230,7 +230,7 @@ export default function LabTeam() {
       ) : !team ? (
         <PageLoader />
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-6 max-lg:pt-4">
           {!planAllows ? (
             <Card className="p-6">
               <h2 className="text-base font-bold text-[var(--text-strong)]">Sumá a tu equipo desde el plan Profesional</h2>
@@ -265,7 +265,7 @@ export default function LabTeam() {
             <ul className="mt-4 divide-y divide-[var(--border)]">
               {team.members.map((member) => (
                 <li key={member.usuarioId} className="flex flex-wrap items-center gap-3 py-3">
-                  <div className="min-w-0 flex-1">
+                  <div className={`min-w-0 flex-1 ${member.isMe ? '' : 'max-lg:basis-full'}`}>
                     <p className="text-sm font-semibold text-[var(--text-strong)] [overflow-wrap:anywhere]">
                       {member.nombre || member.email}
                       {member.isMe && <span className="ml-2 text-xs font-normal text-[var(--muted)]">(vos)</span>}
@@ -302,7 +302,7 @@ export default function LabTeam() {
                 {team.invitations.map((invitation) => (
                   <li key={invitation.id} className="flex flex-wrap items-center gap-3 py-3">
                     <Link2 size={16} className="shrink-0 text-[var(--muted)]" />
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-1 max-lg:basis-[calc(100%-2rem)]">
                       <p className="text-sm font-semibold text-[var(--text-strong)] [overflow-wrap:anywhere]">{invitation.nombre}</p>
                       <p className="text-xs text-[var(--muted)]">
                         {LAB_ROLE_INFO[invitation.rol]?.label} · vence el {formatDate(invitation.expiresAt)}

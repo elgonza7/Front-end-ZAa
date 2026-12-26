@@ -16,6 +16,7 @@ import {
   Users,
   KeyRound,
   UserCog,
+  Menu,
 } from 'lucide-react'
 
 export const LAB_NAV_ITEMS = [
@@ -39,6 +40,16 @@ export const LAB_NAV_ITEMS = [
   { label: 'Equipo', to: '/dashboard/equipo', icon: UserCog, minRole: 'ADMIN' },
   { label: 'Configuración', to: '/dashboard/configuracion', icon: Settings, minRole: 'ADMIN' },
   { label: 'Centro de Ayuda', to: '/dashboard/ayuda', icon: LifeBuoy, minRole: 'RECEPCION' },
+]
+
+// Barra de abajo en el celular (dic 2026). `also`: pantallas que se abren desde
+// esa sección y la dejan marcada. Todo lo demás se abre desde "Más" (LabMore).
+export const MOBILE_TABS = [
+  { label: 'Inicio', to: '/dashboard', icon: LayoutDashboard, also: ['/dashboard/historial'] },
+  { label: 'Atención', to: '/dashboard/conversaciones', icon: Headset, badgeKey: 'handoff' },
+  { label: 'Órdenes', to: '/dashboard/autorizaciones', icon: ClipboardCheck, badgeKey: 'authorizations' },
+  { label: 'Tokens', to: '/dashboard/tokens', icon: KeyRound, badgeKey: 'tokens' },
+  { label: 'Más', to: '/dashboard/mas', icon: Menu },
 ]
 
 // Pantallas que no están en el menú pero se abren desde otras.

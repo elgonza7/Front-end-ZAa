@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useId } from 'react'
 import { RotateCcw, Save, Sparkles } from 'lucide-react'
 import Modal from '../ui/Modal.jsx'
+import MobileFooter from '../mobile/MobileFooter.jsx'
 import Button from '../ui/Button.jsx'
 import InfoTooltip from '../ui/InfoTooltip.jsx'
 import { improveMessage } from '../../api/aiService.js'
@@ -73,7 +74,7 @@ export function EditableField({ label, value, onChange, rows = 3 }) {
 // Formulario en un componente aparte, montado con key={obraSocial.id}, para
 // que el estado arranque de cero en cada obra social sin necesitar un efecto
 // que lo resetee a mano.
-function ObraSocialEditForm({ obraSocial, onSaved }) {
+export function ObraSocialEditForm({ obraSocial, onSaved }) {
   const [form, setForm] = useState({
     requisitosRegistro: obraSocial.requisitosRegistro || '',
     requisitosEstudio: obraSocial.requisitosEstudio || '',
@@ -119,7 +120,7 @@ function ObraSocialEditForm({ obraSocial, onSaved }) {
 
   return (
     <>
-      <p className="text-xs text-[var(--muted)]">
+      <p className="m-hide text-xs text-[var(--muted)]">
         {obraSocial.propia
           ? 'Esta obra social la agregó tu laboratorio. El asistente le pasa estos requisitos completos al paciente.'
           : 'Este texto es solo para tu laboratorio — no afecta a los demás. Dejalo como está si te sirve el genérico, o ajustalo si tenés reglas propias para esta cobertura.'}
@@ -150,7 +151,7 @@ function ObraSocialEditForm({ obraSocial, onSaved }) {
         </p>
       )}
 
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+      <MobileFooter className="mt-5 flex flex-wrap items-center justify-between gap-3">
         {obraSocial.personalizado ? (
           <Button type="button" variant="outline" className="px-3 py-2 text-xs" onClick={handleReset} disabled={resetting}>
             <RotateCcw size={14} />
@@ -168,7 +169,7 @@ function ObraSocialEditForm({ obraSocial, onSaved }) {
           <Save size={16} />
           {saving ? 'Guardando…' : obraSocial.propia ? 'Guardar' : 'Guardar personalización'}
         </Button>
-      </div>
+      </MobileFooter>
     </>
   )
 }

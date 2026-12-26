@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Phone, IdCard, Stethoscope, Hash, FileText, ClipboardCheck, Send, Undo2, MessageCircle, CheckCircle2, Copy, Timer } from 'lucide-react'
 import LabLayout from '../components/layout/LabLayout.jsx'
+import MobileTokens from '../components/mobile/MobileTokens.jsx'
+import { useIsMobile } from '../lib/useIsMobile.js'
+import { notifyPendingChanged } from '../lib/pendingEvents.js'
 import Card from '../components/ui/Card.jsx'
 import Badge from '../components/ui/Badge.jsx'
 import Button from '../components/ui/Button.jsx'
@@ -81,6 +84,7 @@ export default function LabTokens() {
   })
   const [notify, setNotify] = useState(null)
   const toast = useToast()
+  const isMobile = useIsMobile()
 
   const lastChangeAt = useRef(0)
 
@@ -115,9 +119,12 @@ export default function LabTokens() {
       setItems((prev) => prev.filter((i) => i.id !== item.id))
       toast.success('Autorizada')
       setNotify({ item: updated, title: `Indicaciones para ${updated.patientName}` })
+      notifyPendingChanged()
+      return true
     } catch (err) {
       toast.error(err.message || 'No se pudo actualizar. Intentá de nuevo.')
       if (err.status === 409) fetchItems()
+      return false
     } finally {
       setBusyId(null)
     }
@@ -129,24 +136,54 @@ export default function LabTokens() {
       await updateAuthorizationStatus(item.id, AUTH_STATUS.loaded, { fromStatus: item.status, esperandoToken: false })
       lastChangeAt.current = changeStamp()
       setItems((prev) => prev.filter((i) => i.id !== item.id))
-      toast.success('Volvió a Autorizaciones → Cargadas')
+      toast.success(isMobile ? 'Volvió a Órdenes → Cargadas' : 'Volvió a Autorizaciones → Cargadas')
+      notifyPendingChanged()
+      return true
     } catch (err) {
       toast.error(err.message || 'No se pudo actualizar. Intentá de nuevo.')
       if (err.status === 409) fetchItems()
+      return false
     } finally {
       setBusyId(null)
     }
+  }
+
+  const notifyModal = notify && (
+    <NotifyModal key={notify.item.id + notify.title} item={notify.item} title={notify.title} onClose={() => setNotify(null)} />
+  )
+  const help = (
+    <HelpButton title="Cómo funciona Tokens">
+      <TokensTutorial />
+    </HelpButton>
+  )
+
+  if (isMobile) {
+    return (
+      <MobileTokens
+        help={help}
+        items={sorted}
+        now={now}
+        loading={loading}
+        error={error}
+        onRetry={retry}
+        busyId={busyId}
+        tokens={tokens}
+        setToken={(id, value) => setTokens((prev) => ({ ...prev, [id]: value }))}
+        onCopy={copyToken}
+        onAsk={(item) => setNotify({ item, title: `Pedir token a ${item.patientName}` })}
+        authorize={authorize}
+        noToken={noToken}
+      >
+        {notifyModal}
+      </MobileTokens>
+    )
   }
 
   return (
     <LabLayout
       title="Tokens"
       subtitle="Órdenes cargadas que esperan el token del paciente"
-      headerActions={
-        <HelpButton title="Cómo funciona Tokens">
-          <TokensTutorial />
-        </HelpButton>
-      }
+      headerActions={help}
     >
       {loading ? (
         <PageLoader />
@@ -255,7 +292,7 @@ export default function LabTokens() {
           })}
         </div>
       )}
-      {notify && <NotifyModal key={notify.item.id + notify.title} item={notify.item} title={notify.title} onClose={() => setNotify(null)} />}
+      {notifyModal}
     </LabLayout>
   )
 }

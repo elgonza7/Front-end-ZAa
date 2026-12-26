@@ -13,6 +13,8 @@ import { SUPPORT_MAILTO } from '../lib/whatsappConnectInfo.js'
 import { CoexistenceExplainer, ConnectSteps, ConnectTroubleshooting } from '../components/whatsapp/ConnectGuide.jsx'
 import { getConnection, testConnection, disconnect, getBusinessProfile } from '../api/whatsappService.js'
 import { updateLabSettings } from '../api/labService.js'
+import { useIsMobile } from '../lib/useIsMobile.js'
+import MobileWhatsApp from '../components/mobile/MobileWhatsApp.jsx'
 
 export function WhatsappTutorial() {
   return (
@@ -69,6 +71,7 @@ export default function WhatsAppConnect() {
   const [disconnecting, setDisconnecting] = useState(false)
   const [confirmingDisconnect, setConfirmingDisconnect] = useState(false)
   const toast = useToast()
+  const isMobile = useIsMobile()
 
   useEffect(() => {
     getConnection().then((data) => {
@@ -128,7 +131,7 @@ export default function WhatsAppConnect() {
 
   if (loading || !connection) {
     return (
-      <LabLayout title="Conexión de WhatsApp" userLabel="Cargando…">
+      <LabLayout title="Conexión de WhatsApp" mobileTitle="WhatsApp" userLabel="Cargando…">
         <PageLoader />
       </LabLayout>
     )
@@ -136,15 +139,57 @@ export default function WhatsAppConnect() {
 
   const quality = QUALITY_LABEL[connection.qualityRating] ?? QUALITY_LABEL.YELLOW
 
+  const disconnectDialog = (
+    <ConfirmDialog
+      open={confirmingDisconnect}
+      onCancel={() => setConfirmingDisconnect(false)}
+      onConfirm={handleDisconnect}
+      title="¿Desvincular tu WhatsApp?"
+      confirmLabel="Desvincular"
+      danger
+      loading={disconnecting}
+    >
+      <p>
+        El asistente va a <strong>dejar de responder a tus pacientes</strong> hasta que vuelvas a
+        conectar el número.
+      </p>
+      <p className="mt-2 text-[var(--muted)]">
+        No se borra nada: tu WhatsApp Business sigue funcionando en el celular con todos sus chats.
+      </p>
+    </ConfirmDialog>
+  )
+  const help = (
+    <HelpButton title="Cómo conectar tu WhatsApp">
+      <WhatsappTutorial />
+    </HelpButton>
+  )
+
+  if (isMobile) {
+    return (
+      <MobileWhatsApp
+        help={help}
+        connection={connection}
+        quality={quality}
+        businessProfile={businessProfile}
+        onConnected={handleConnected}
+        onTest={handleTest}
+        testing={testing}
+        testResult={testResult}
+        onDisconnect={() => setConfirmingDisconnect(true)}
+        disconnecting={disconnecting}
+        onUseAddress={handleUseAddress}
+        addressCopied={addressCopied}
+      >
+        {disconnectDialog}
+      </MobileWhatsApp>
+    )
+  }
+
   return (
     <LabLayout
       title="Conexión de WhatsApp"
       subtitle="Conectá tu WhatsApp Business para que el asistente pueda responder a tus pacientes"
-      headerActions={
-        <HelpButton title="Cómo conectar tu WhatsApp">
-          <WhatsappTutorial />
-        </HelpButton>
-      }
+      headerActions={help}
     >
       <Card className="mb-6 p-5">
         <div className="flex items-center gap-2 text-base font-semibold text-[var(--text-strong)]">
@@ -331,23 +376,7 @@ export default function WhatsAppConnect() {
         </Card>
       )}
 
-      <ConfirmDialog
-        open={confirmingDisconnect}
-        onCancel={() => setConfirmingDisconnect(false)}
-        onConfirm={handleDisconnect}
-        title="¿Desvincular tu WhatsApp?"
-        confirmLabel="Desvincular"
-        danger
-        loading={disconnecting}
-      >
-        <p>
-          El asistente va a <strong>dejar de responder a tus pacientes</strong> hasta que vuelvas a
-          conectar el número.
-        </p>
-        <p className="mt-2 text-[var(--muted)]">
-          No se borra nada: tu WhatsApp Business sigue funcionando en el celular con todos sus chats.
-        </p>
-      </ConfirmDialog>
+      {disconnectDialog}
     </LabLayout>
   )
 }

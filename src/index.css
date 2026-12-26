@@ -264,6 +264,42 @@ body {
   opacity: 0.6;
 }
 
+/* ---- Celular (hasta 1023 px, igual que useIsMobile) ---- */
+/* La barra de abajo no se mueve al cambiar de pantalla: se anima solo el contenido. */
+.page-transition:has(.mobile-shell) {
+  animation: none;
+}
+
+@keyframes sheet-up {
+  from { transform: translateY(40%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@media (max-width: 1023.98px) {
+  /* Con letra más chica, el iPhone agranda la pantalla al tocar el campo. */
+  input:not([type='checkbox'], [type='radio']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  .modal-pop {
+    animation: sheet-up 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+/* Dentro de un detalle de celular, las tarjetas de la compu van sin marco y sin
+ * los títulos y explicaciones que ya están en el encabezado o en "?". */
+.mobile-detail .m-flat {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  padding: 0;
+}
+.mobile-detail .m-hide {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .page-transition,
   .modal-backdrop,

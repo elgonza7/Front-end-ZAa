@@ -10,6 +10,8 @@ import ObraSocialEditModal, { ObraSocialCreateModal } from '../components/settin
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
 import Button from '../components/ui/Button.jsx'
 import { useToast } from '../lib/toastContext.js'
+import { useIsMobile } from '../lib/useIsMobile.js'
+import MobileObrasSociales from '../components/mobile/MobileObrasSociales.jsx'
 import { getObrasSociales, updateObrasSociales, deleteObraSocial, restoreObraSocial, setObraSocialRequiereToken } from '../api/obrasSocialesService.js'
 
 // Cuánto se espera después del último interruptor tocado antes de guardar:
@@ -92,6 +94,7 @@ export default function LabObrasSociales() {
   // Cambios todavía no guardados: id -> habilitada.
   const pendingChanges = useRef(new Map())
   const toast = useToast()
+  const isMobile = useIsMobile()
 
   function fetchObrasSociales() {
     getObrasSociales()
@@ -217,16 +220,70 @@ export default function LabObrasSociales() {
   const activeCount = listed.filter((o) => o.habilitada).length
   const percent = listed.length ? Math.round((activeCount / listed.length) * 100) : 0
 
+  const dialogs = (
+    <>
+      <ObraSocialCreateModal open={creating} onClose={() => setCreating(false)} onCreated={handleCreated} />
+      <ConfirmDialog
+        open={!!deleting}
+        title="Borrar obra social"
+        confirmLabel="Borrar"
+        danger
+        loading={deleteBusy}
+        onCancel={() => setDeleting(null)}
+        onConfirm={confirmDelete}
+      >
+        {deleting?.propia ? (
+          <>¿Borrar <strong>{deleting?.nombre}</strong>? Se elimina con sus requisitos y el asistente deja de usarla.</>
+        ) : (
+          <>
+            ¿Borrar <strong>{deleting?.nombre}</strong> de tu lista? El asistente deja de usarla. Como es
+            de la lista general, la podés recuperar cuando quieras desde el filtro "Borradas".
+          </>
+        )}
+      </ConfirmDialog>
+    </>
+  )
+  const help = (
+    <HelpButton title="Cómo funcionan las obras sociales">
+      <ObrasSocialesTutorial />
+    </HelpButton>
+  )
+
+  if (isMobile) {
+    return (
+      <MobileObrasSociales
+        help={help}
+        items={obrasSociales}
+        visible={visible}
+        filters={FILTERS}
+        filter={filter}
+        setFilter={setFilter}
+        query={query}
+        setQuery={setQuery}
+        activeCount={activeCount}
+        total={listed.length}
+        saveState={saveState}
+        loading={loading}
+        error={error}
+        onRetry={retryLoad}
+        setHabilitada={setHabilitada}
+        onToggleToken={handleToggleToken}
+        onRestore={handleRestore}
+        onSaved={handleTextoSaved}
+        onDelete={setDeleting}
+        onCreate={() => setCreating(true)}
+      >
+        {dialogs}
+      </MobileObrasSociales>
+    )
+  }
+
   return (
     <>
       <LabLayout
         title="Obras sociales"
         subtitle="Elegí cuáles aceptás y qué le pedís al paciente en cada una"
-        headerActions={
-          <HelpButton title="Cómo funcionan las obras sociales">
-            <ObrasSocialesTutorial />
-          </HelpButton>
-        }
+        headerActions={help}
       >
         {loading ? (
           <PageLoader />
@@ -419,25 +476,7 @@ export default function LabObrasSociales() {
         )}
       </LabLayout>
       <ObraSocialEditModal obraSocial={editing} onClose={() => setEditing(null)} onSaved={handleTextoSaved} />
-      <ObraSocialCreateModal open={creating} onClose={() => setCreating(false)} onCreated={handleCreated} />
-      <ConfirmDialog
-        open={!!deleting}
-        title="Borrar obra social"
-        confirmLabel="Borrar"
-        danger
-        loading={deleteBusy}
-        onCancel={() => setDeleting(null)}
-        onConfirm={confirmDelete}
-      >
-        {deleting?.propia ? (
-          <>¿Borrar <strong>{deleting?.nombre}</strong>? Se elimina con sus requisitos y el asistente deja de usarla.</>
-        ) : (
-          <>
-            ¿Borrar <strong>{deleting?.nombre}</strong> de tu lista? El asistente deja de usarla. Como es
-            de la lista general, la podés recuperar cuando quieras desde el filtro "Borradas".
-          </>
-        )}
-      </ConfirmDialog>
+      {dialogs}
     </>
   )
 }

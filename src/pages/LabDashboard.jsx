@@ -16,6 +16,9 @@ import { getAuthorizations, AUTH_STATUS } from '../api/authorizationsService.js'
 import { getConnection } from '../api/whatsappService.js'
 import { AVG_TOKENS_PER_INTERACTION_ESTIMATE } from '../lib/pricing.js'
 import { hasLabRole } from '../lib/labRoles.js'
+import { useToast } from '../lib/toastContext.js'
+import { useIsMobile } from '../lib/useIsMobile.js'
+import MobileHome from '../components/mobile/MobileHome.jsx'
 
 export function PanelTutorial() {
   return (
@@ -136,6 +139,8 @@ function BarTooltip({ active, payload, label, unit, formatLabel }) {
 }
 
 export default function LabDashboard() {
+  const isMobile = useIsMobile()
+  const toast = useToast()
   const [profile, setProfile] = useState(null)
   const [usageHistory, setUsageHistory] = useState([])
   const [faqRanking, setFaqRanking] = useState([])
@@ -179,12 +184,17 @@ export default function LabDashboard() {
 
   async function handleToggleBot(next) {
     setProfile((prev) => ({ ...prev, botActive: next }))
-    await toggleBot(next)
+    try {
+      await toggleBot(next)
+    } catch (err) {
+      setProfile((prev) => ({ ...prev, botActive: !next }))
+      toast.error(err.message || 'No se pudo cambiar. Intentá de nuevo.')
+    }
   }
 
   if (error) {
     return (
-      <LabLayout title="Panel de control" userLabel="Error">
+      <LabLayout title="Panel de control" mobileTitle="Inicio" userLabel="Error">
         <div className="flex h-64 items-center justify-center text-sm text-red-400">{error}</div>
       </LabLayout>
     )
@@ -192,7 +202,7 @@ export default function LabDashboard() {
 
   if (loading || !profile) {
     return (
-      <LabLayout title="Panel de control" userLabel="Cargando…">
+      <LabLayout title="Panel de control" mobileTitle="Inicio" userLabel="Cargando…">
         <PageLoader label="Cargando panel del laboratorio…" blocks={4} />
       </LabLayout>
     )
@@ -211,16 +221,132 @@ export default function LabDashboard() {
   const interactionsUsed = Math.round(profile.tokensUsed / avgTokensPerInteraction)
   const interactionsLimit = Math.round(profile.tokensLimit / avgTokensPerInteraction)
 
+  // Los mismos gráficos se usan en la compu y en Métricas (celular).
+  const interactionsChart = usageHistory.length === 0 ? (
+      <div className="flex h-full items-center justify-center text-center text-xs text-[var(--muted)]">
+        Todavía no hay datos disponibles — el bot no tuvo actividad.
+      </div>
+    ) : (
+    <ResponsiveContainer width="100%" height="100%">
+      <LineChart
+        data={usageHistory.map((d) => ({ day: d.day, interactions: Math.round(d.tokens / avgTokensPerInteraction) }))}
+        margin={{ top: 5, right: 10, left: -20, bottom: 0 }}
+      >
+        <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+        <XAxis dataKey="day" stroke="var(--muted)" fontSize={12} tickLine={false} axisLine={false} />
+        <YAxis stroke="var(--muted)" fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} />
+        <Tooltip content={<CustomTooltip />} cursor={{ stroke: 'var(--border)' }} />
+        <Line
+          type="monotone"
+          dataKey="interactions"
+          stroke="var(--accent)"
+          strokeWidth={3}
+          dot={{ fill: 'var(--accent)', r: 4 }}
+          activeDot={{ r: 6 }}
+        />
+      </LineChart>
+    </ResponsiveContainer>
+    )
+  const patientsChart = patientsPerDay.every((d) => d.patients === 0) ? (
+      <div className="flex h-full items-center justify-center text-center text-xs text-[var(--muted)]">
+        Todavía no hay datos disponibles.
+      </div>
+    ) : (
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={patientsPerDay} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+          <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+          <XAxis dataKey="day" stroke="var(--muted)" fontSize={12} tickLine={false} axisLine={false} />
+          <YAxis stroke="var(--muted)" fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} />
+          <Tooltip content={<BarTooltip unit="pacientes" />} cursor={{ fill: 'var(--border)', opacity: 0.3 }} />
+          <Bar dataKey="patients" fill="var(--accent)" radius={[6, 6, 0, 0]} />
+        </BarChart>
+      </ResponsiveContainer>
+    )
+  const hoursChart = messagesByHour.every((h) => h.count === 0) ? (
+      <div className="flex h-full items-center justify-center text-center text-xs text-[var(--muted)]">
+        Todavía no hay datos disponibles.
+      </div>
+    ) : (
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={messagesByHour} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+          <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+          <XAxis
+            dataKey="hour"
+            tickFormatter={(hour) => `${String(hour).padStart(2, '0')}h`}
+            interval={2}
+            stroke="var(--muted)"
+            fontSize={12}
+            tickLine={false}
+            axisLine={false}
+          />
+          <YAxis stroke="var(--muted)" fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} />
+          <Tooltip
+            content={<BarTooltip unit="mensajes" formatLabel={(hour) => `${String(hour).padStart(2, '0')}:00`} />}
+            cursor={{ fill: 'var(--border)', opacity: 0.3 }}
+          />
+          <Bar dataKey="count" fill="var(--accent)" radius={[6, 6, 0, 0]} />
+        </BarChart>
+      </ResponsiveContainer>
+    )
+  const faqList = (
+    <>
+      {faqRanking.length === 0 && (
+        <p className="mt-4 py-4 text-center text-xs text-[var(--muted)]">
+          Todavía no hay datos disponibles — esperando las primeras conversaciones.
+        </p>
+      )}
+      <ul className="mt-4 space-y-3">
+        {faqRanking.map((faq, index) => (
+          <li key={faq.question} className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--bg)] text-xs font-bold text-[var(--accent)] border border-[var(--border)]">
+                {index + 1}
+              </span>
+              <span className="truncate text-sm text-[var(--text)]">{faq.question}</span>
+            </div>
+            <span className="shrink-0 text-xs font-semibold text-[var(--muted)]">{faq.count}</span>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+
+  const help = (
+    <HelpButton title="Cómo leer el Panel">
+      <PanelTutorial />
+    </HelpButton>
+  )
+
+  if (isMobile) {
+    const status = computeOverallStatus({ profile, connected: whatsappConnected })
+    // "Todo bien" no hace falta decirlo, el cupo agotado ya lo avisa QuotaBanner
+    // y el asistente apagado se ve en su interruptor.
+    const showStatus = Boolean(status.cta) && status.cta.label !== 'Ver planes'
+    const chart = (node) => <div className="h-72">{node}</div>
+    return (
+      <MobileHome
+        help={help}
+        profile={profile}
+        status={showStatus ? status : null}
+        handoffCount={handoffQueue.length}
+        ordersCount={pendingAuthorizations}
+        onToggleBot={handleToggleBot}
+        charts={{
+          pacientes: chart(patientsChart),
+          mensajes: chart(hoursChart),
+          interacciones: chart(interactionsChart),
+          preguntas: faqList,
+        }}
+      />
+    )
+  }
+
   return (
     <LabLayout
       title={`Hola, ${profile.name}`}
       subtitle="Centralizá la gestión de tu asistente de WhatsApp"
       userLabel={profile.name}
-      headerActions={
-        <HelpButton title="Cómo leer el Panel">
-          <PanelTutorial />
-        </HelpButton>
-      }
+      headerActions={help}
     >
       <div className="space-y-6">
         {(() => {
@@ -428,54 +554,13 @@ export default function LabDashboard() {
               </Button>
             </div>
             <div className="mt-4 h-64">
-              {usageHistory.length === 0 ? (
-                <div className="flex h-full items-center justify-center text-center text-xs text-[var(--muted)]">
-                  Todavía no hay datos disponibles — el bot no tuvo actividad.
-                </div>
-              ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart
-                  data={usageHistory.map((d) => ({ day: d.day, interactions: Math.round(d.tokens / avgTokensPerInteraction) }))}
-                  margin={{ top: 5, right: 10, left: -20, bottom: 0 }}
-                >
-                  <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="day" stroke="var(--muted)" fontSize={12} tickLine={false} axisLine={false} />
-                  <YAxis stroke="var(--muted)" fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} />
-                  <Tooltip content={<CustomTooltip />} cursor={{ stroke: 'var(--border)' }} />
-                  <Line
-                    type="monotone"
-                    dataKey="interactions"
-                    stroke="var(--accent)"
-                    strokeWidth={3}
-                    dot={{ fill: 'var(--accent)', r: 4 }}
-                    activeDot={{ r: 6 }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-              )}
+              {interactionsChart}
             </div>
           </Card>
 
           <Card className="p-6">
             <h2 className="text-sm font-semibold text-[var(--text-strong)]">Preguntas más frecuentes</h2>
-            {faqRanking.length === 0 && (
-              <p className="mt-4 py-4 text-center text-xs text-[var(--muted)]">
-                Todavía no hay datos disponibles — esperando las primeras conversaciones.
-              </p>
-            )}
-            <ul className="mt-4 space-y-3">
-              {faqRanking.map((faq, index) => (
-                <li key={faq.question} className="flex items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--bg)] text-xs font-bold text-[var(--accent)] border border-[var(--border)]">
-                      {index + 1}
-                    </span>
-                    <span className="truncate text-sm text-[var(--text)]">{faq.question}</span>
-                  </div>
-                  <span className="shrink-0 text-xs font-semibold text-[var(--muted)]">{faq.count}</span>
-                </li>
-              ))}
-            </ul>
+            {faqList}
           </Card>
         </div>
 
@@ -488,21 +573,7 @@ export default function LabDashboard() {
               mensajes repetidos de la misma persona.
             </p>
             <div className="mt-4 h-56">
-              {patientsPerDay.every((d) => d.patients === 0) ? (
-                <div className="flex h-full items-center justify-center text-center text-xs text-[var(--muted)]">
-                  Todavía no hay datos disponibles.
-                </div>
-              ) : (
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={patientsPerDay} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
-                    <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-                    <XAxis dataKey="day" stroke="var(--muted)" fontSize={12} tickLine={false} axisLine={false} />
-                    <YAxis stroke="var(--muted)" fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} />
-                    <Tooltip content={<BarTooltip unit="pacientes" />} cursor={{ fill: 'var(--border)', opacity: 0.3 }} />
-                    <Bar dataKey="patients" fill="var(--accent)" radius={[6, 6, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              )}
+              {patientsChart}
             </div>
           </Card>
 
@@ -513,32 +584,7 @@ export default function LabDashboard() {
               saber cuándo conviene tener a alguien más atento.
             </p>
             <div className="mt-4 h-56">
-              {messagesByHour.every((h) => h.count === 0) ? (
-                <div className="flex h-full items-center justify-center text-center text-xs text-[var(--muted)]">
-                  Todavía no hay datos disponibles.
-                </div>
-              ) : (
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={messagesByHour} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
-                    <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-                    <XAxis
-                      dataKey="hour"
-                      tickFormatter={(hour) => `${String(hour).padStart(2, '0')}h`}
-                      interval={2}
-                      stroke="var(--muted)"
-                      fontSize={12}
-                      tickLine={false}
-                      axisLine={false}
-                    />
-                    <YAxis stroke="var(--muted)" fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} />
-                    <Tooltip
-                      content={<BarTooltip unit="mensajes" formatLabel={(hour) => `${String(hour).padStart(2, '0')}:00`} />}
-                      cursor={{ fill: 'var(--border)', opacity: 0.3 }}
-                    />
-                    <Bar dataKey="count" fill="var(--accent)" radius={[6, 6, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              )}
+              {hoursChart}
             </div>
           </Card>
         </div>

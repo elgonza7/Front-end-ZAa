@@ -32,7 +32,7 @@ export default function LabTutorials() {
       title="Tutoriales"
       subtitle="Elegí una sección para ver cómo funciona, explicado sin vueltas ni palabras técnicas"
     >
-      <div className="space-y-6">
+      <div className="space-y-6 max-lg:pt-4">
         <div className="flex flex-wrap gap-2">
           {SECTIONS.map((section) => {
             const Icon = section.icon
@@ -42,7 +42,7 @@ export default function LabTutorials() {
                 key={section.id}
                 type="button"
                 onClick={() => setActiveId(isActive ? null : section.id)}
-                className={`flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
+                className={`flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium max-lg:min-h-11 transition-colors ${
                   isActive
                     ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--accent)]'
                     : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)]/40'

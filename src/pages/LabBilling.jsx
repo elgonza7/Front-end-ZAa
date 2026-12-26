@@ -5,6 +5,8 @@ import Card from '../components/ui/Card.jsx'
 import PageLoader from '../components/ui/PageLoader.jsx'
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
 import { useToast } from '../lib/toastContext.js'
+import { useIsMobile } from '../lib/useIsMobile.js'
+import MobileBilling from '../components/mobile/MobileBilling.jsx'
 import CustomPlanCard from '../components/billing/CustomPlanCard.jsx'
 import Badge from '../components/ui/Badge.jsx'
 import Button from '../components/ui/Button.jsx'
@@ -81,7 +83,7 @@ function CopyField({ label, value }) {
       <button
         type="button"
         onClick={handleCopy}
-        className="ml-3 shrink-0 text-[var(--muted)] hover:text-[var(--accent)]"
+        className="ml-3 flex shrink-0 items-center justify-center text-[var(--muted)] max-lg:-my-2.5 max-lg:-mr-3.5 max-lg:h-14 max-lg:w-12 hover:text-[var(--accent)]"
         aria-label={`Copiar ${label}`}
       >
         {copied ? <Check size={16} className="text-emerald-400" /> : <Copy size={16} />}
@@ -102,6 +104,7 @@ export default function LabBilling() {
   const [planError, setPlanError] = useState('')
   const [planToConfirm, setPlanToConfirm] = useState(null)
   const toast = useToast()
+  const isMobile = useIsMobile()
 
   useEffect(() => {
     Promise.all([getLabBilling(), getPlatformBillingDestination()])
@@ -189,15 +192,110 @@ export default function LabBilling() {
   const status = STATUS_LABEL[billing.status] ?? STATUS_LABEL.PENDING
   const finalAmount = Math.round(billing.basePriceUSD * (1 - billing.discountPct / 100))
 
+  const transferBlock = (
+    <>
+      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div>
+          <p className="mb-2 text-xs font-medium text-[var(--muted)]">Transferencia en pesos (ARS)</p>
+          <div className="space-y-2">
+            <CopyField label="Alias" value={destination.ars.alias} />
+            <CopyField label="CVU" value={destination.ars.cvu} />
+          </div>
+        </div>
+        <div>
+          <p className="mb-2 text-xs font-medium text-[var(--muted)]">Transferencia en dólares (USD)</p>
+          <div className="space-y-2">
+            <CopyField label="Alias" value={destination.usd.alias} />
+            <CopyField label="CBU" value={destination.usd.cbu} />
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-5 border-t border-[var(--border)] pt-5">
+        {billing.pendingTransfer ? (
+          <div className="flex items-center justify-between rounded-xl border border-[var(--accent)]/30 bg-[var(--accent)]/5 px-3.5 py-2.5">
+            <div>
+              <p className="text-sm text-[var(--text-strong)]">Transferencia reportada</p>
+              <p className="text-xs text-[var(--muted)]">
+                Ref. "{billing.pendingTransfer.reference}" — la vamos a acreditar y actualizar tu
+                estado.
+              </p>
+            </div>
+            <Badge variant="warning">Pendiente de verificación</Badge>
+          </div>
+        ) : (
+          <form className="flex flex-col gap-2 sm:flex-row" onSubmit={handleReportTransfer}>
+            <input
+              type="text"
+              value={transferReference}
+              onChange={(event) => setTransferReference(event.target.value)}
+              placeholder="Número de operación o comprobante"
+              className="min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-sm text-[var(--text-strong)] outline-none placeholder:text-[var(--muted)]/60 focus:border-[var(--accent)]"
+            />
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={reportingTransfer || !transferReference.trim()}
+              className="px-4 py-2.5 text-sm"
+            >
+              <Send size={15} />
+              {reportingTransfer ? 'Enviando…' : 'Ya transferí, avisar'}
+            </Button>
+          </form>
+        )}
+        <p className="mt-3 text-xs text-[var(--muted)]">
+          Ya no hace falta avisar por otro medio: al transferir, cargá acá el número de operación
+          y queda registrado en el sistema para que lo verifiquemos.
+        </p>
+      </div>
+    </>
+  )
+  const confirmDialog = (
+    <ConfirmDialog
+      open={planToConfirm !== null}
+      onCancel={() => setPlanToConfirm(null)}
+      onConfirm={handleChangePlan}
+      title={`¿Cambiar al plan ${planToConfirm ?? ''}?`}
+      confirmLabel="Cambiar de plan"
+      loading={changingPlan !== null}
+    >
+      <p>El cambio es inmediato y tu próxima factura ya va a reflejar el nuevo precio.</p>
+    </ConfirmDialog>
+  )
+  const help = (
+    <HelpButton title="Cómo funciona el cobro de tu suscripción">
+      <BillingTutorial />
+    </HelpButton>
+  )
+
+  if (isMobile) {
+    return (
+      <MobileBilling
+        help={help}
+        billing={billing}
+        destination={destination}
+        status={status}
+        finalAmount={finalAmount}
+        statusLabels={STATUS_LABEL}
+        onCheckout={handleCheckout}
+        checkingOut={checkingOut}
+        onToggleAutoRenew={handleToggleAutoRenew}
+        updatingAutoRenew={updatingAutoRenew}
+        onPickPlan={setPlanToConfirm}
+        changingPlan={changingPlan}
+        planError={planError}
+        transfer={transferBlock}
+      >
+        {confirmDialog}
+      </MobileBilling>
+    )
+  }
+
   return (
     <LabLayout
       title="Facturación"
       subtitle="Tu suscripción a ZeroAutoapp: plan, vencimiento y forma de pago"
-      headerActions={
-        <HelpButton title="Cómo funciona el cobro de tu suscripción">
-          <BillingTutorial />
-        </HelpButton>
-      }
+      headerActions={help}
     >
       <div className="space-y-6">
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
@@ -288,60 +386,7 @@ export default function LabBilling() {
             </Button>
           </div>
 
-          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <p className="mb-2 text-xs font-medium text-[var(--muted)]">Transferencia en pesos (ARS)</p>
-              <div className="space-y-2">
-                <CopyField label="Alias" value={destination.ars.alias} />
-                <CopyField label="CVU" value={destination.ars.cvu} />
-              </div>
-            </div>
-            <div>
-              <p className="mb-2 text-xs font-medium text-[var(--muted)]">Transferencia en dólares (USD)</p>
-              <div className="space-y-2">
-                <CopyField label="Alias" value={destination.usd.alias} />
-                <CopyField label="CBU" value={destination.usd.cbu} />
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-5 border-t border-[var(--border)] pt-5">
-            {billing.pendingTransfer ? (
-              <div className="flex items-center justify-between rounded-xl border border-[var(--accent)]/30 bg-[var(--accent)]/5 px-3.5 py-2.5">
-                <div>
-                  <p className="text-sm text-[var(--text-strong)]">Transferencia reportada</p>
-                  <p className="text-xs text-[var(--muted)]">
-                    Ref. "{billing.pendingTransfer.reference}" — la vamos a acreditar y actualizar tu
-                    estado.
-                  </p>
-                </div>
-                <Badge variant="warning">Pendiente de verificación</Badge>
-              </div>
-            ) : (
-              <form className="flex flex-col gap-2 sm:flex-row" onSubmit={handleReportTransfer}>
-                <input
-                  type="text"
-                  value={transferReference}
-                  onChange={(event) => setTransferReference(event.target.value)}
-                  placeholder="Número de operación o comprobante"
-                  className="min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-sm text-[var(--text-strong)] outline-none placeholder:text-[var(--muted)]/60 focus:border-[var(--accent)]"
-                />
-                <Button
-                  type="submit"
-                  variant="outline"
-                  disabled={reportingTransfer || !transferReference.trim()}
-                  className="px-4 py-2.5 text-sm"
-                >
-                  <Send size={15} />
-                  {reportingTransfer ? 'Enviando…' : 'Ya transferí, avisar'}
-                </Button>
-              </form>
-            )}
-            <p className="mt-3 text-xs text-[var(--muted)]">
-              Ya no hace falta avisar por otro medio: al transferir, cargá acá el número de operación
-              y queda registrado en el sistema para que lo verifiquemos.
-            </p>
-          </div>
+          {transferBlock}
         </Card>
 
         <Card className="p-6">
@@ -437,16 +482,7 @@ export default function LabBilling() {
         </Card>
       </div>
 
-      <ConfirmDialog
-        open={planToConfirm !== null}
-        onCancel={() => setPlanToConfirm(null)}
-        onConfirm={handleChangePlan}
-        title={`¿Cambiar al plan ${planToConfirm ?? ''}?`}
-        confirmLabel="Cambiar de plan"
-        loading={changingPlan !== null}
-      >
-        <p>El cambio es inmediato y tu próxima factura ya va a reflejar el nuevo precio.</p>
-      </ConfirmDialog>
+      {confirmDialog}
     </LabLayout>
   )
 }

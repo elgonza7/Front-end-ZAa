@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import DashboardLayout from './DashboardLayout.jsx'
+import MobileShell from '../mobile/MobileShell.jsx'
 import TokenAlerts from '../authorizations/TokenAlerts.jsx'
 import QuotaBanner from '../billing/QuotaBanner.jsx'
 import { LAB_NAV_ITEMS, LAB_EXTRA_ROUTES_MIN_ROLE } from '../../config/nav.js'
@@ -10,6 +11,8 @@ import { getLabProfile } from '../../api/labService.js'
 import { getAuthLabId, getLabRole, setLabRole } from '../../api/client.js'
 import { hasLabRole } from '../../lib/labRoles.js'
 import { useVisiblePolling } from '../../lib/useVisiblePolling.js'
+import { useIsMobile } from '../../lib/useIsMobile.js'
+import { onPendingChanged } from '../../lib/pendingEvents.js'
 
 // Cada cuánto se vuelve a pedir la cola de atención humana. 45 s: un paciente
 // que pidió hablar con una persona no espera minutos sin que nadie se entere,
@@ -42,19 +45,38 @@ function loadLabName(labId) {
   return labNameCache.get(labId)
 }
 
+// Últimos contadores por laboratorio: cada pantalla vuelve a montar el layout y
+// sin esto los números del menú parpadeaban (0 → N) en cada cambio.
+let lastCounts = { labId: null, handoff: 0, authorizations: 0, tokens: 0 }
+
+function initialCount(key) {
+  return lastCounts.labId === getAuthLabId() ? lastCounts[key] : 0
+}
+
+function rememberCounts(patch) {
+  const labId = getAuthLabId()
+  const base = lastCounts.labId === labId ? lastCounts : { handoff: 0, authorizations: 0, tokens: 0 }
+  lastCounts = { ...base, ...patch, labId }
+}
+
+// mobileTitle: título corto para el celular. mobileDetail: detalle abierto en el
+// celular ({ key, title, actions, onBack, content }); ver MobileShell.
 export default function LabLayout({
   title,
+  mobileTitle,
+  mobileDetail,
   subtitle,
   userLabel,
   headerActions,
   children,
 }) {
-  const [handoffCount, setHandoffCount] = useState(0)
-  const [authorizationCount, setAuthorizationCount] = useState(0)
-  const [tokenCount, setTokenCount] = useState(0)
+  const [handoffCount, setHandoffCount] = useState(() => initialCount('handoff'))
+  const [authorizationCount, setAuthorizationCount] = useState(() => initialCount('authorizations'))
+  const [tokenCount, setTokenCount] = useState(() => initialCount('tokens'))
   const [labName, setLabName] = useState(null)
   const [labRole, setLabRoleState] = useState(() => getLabRole())
   const location = useLocation()
+  const isMobile = useIsMobile()
 
   useEffect(() => {
     const labId = getAuthLabId()
@@ -76,14 +98,20 @@ export default function LabLayout({
   // vez de romper la pantalla ni mostrar un error por un simple contador.
   const refreshHandoffCount = useCallback(() => {
     getHandoffQueue()
-      .then((queue) => setHandoffCount(queue.length))
+      .then((queue) => {
+        setHandoffCount(queue.length)
+        rememberCounts({ handoff: queue.length })
+      })
       .catch(() => {})
     // Autorizaciones "por cargar": mismo aviso (número en el menú y en la pestaña).
     getAuthorizations()
       .then((items) => {
-        setAuthorizationCount(items.filter((a) => a.status === AUTH_STATUS.pending).length)
+        const authorizations = items.filter((a) => a.status === AUTH_STATUS.pending).length
+        setAuthorizationCount(authorizations)
         // Tokens: las que esperan token y el paciente ya lo mandó (hay que terminarlas).
-        setTokenCount(items.filter((a) => a.status === AUTH_STATUS.loaded && a.esperandoToken && a.token).length)
+        const tokens = items.filter((a) => a.status === AUTH_STATUS.loaded && a.esperandoToken && a.token).length
+        setTokenCount(tokens)
+        rememberCounts({ authorizations, tokens })
       })
       .catch(() => {})
   }, [])
@@ -93,6 +121,7 @@ export default function LabLayout({
   }, [refreshHandoffCount])
 
   useVisiblePolling(refreshHandoffCount, HANDOFF_POLL_MS)
+  useEffect(() => onPendingChanged(refreshHandoffCount), [refreshHandoffCount])
 
   // Con la pestaña en segundo plano, "(2) ZeroAutoapp" avisa que hay
   // pacientes esperando sin tener que mirar el panel.
@@ -115,6 +144,24 @@ export default function LabLayout({
     LAB_NAV_ITEMS.find((item) => item.to === location.pathname)?.minRole ?? LAB_EXTRA_ROUTES_MIN_ROLE[location.pathname]
   if (routeMinRole && !hasLabRole(routeMinRole, role)) {
     return <Navigate to="/dashboard" replace />
+  }
+
+  if (isMobile) {
+    // En Inicio el aviso de token es la primera tarjeta; en el resto, una franja.
+    const isHome = location.pathname === '/dashboard' && !mobileDetail
+    return (
+      <MobileShell
+        title={mobileTitle ?? title}
+        actions={headerActions}
+        badges={badges}
+        detail={mobileDetail}
+        alert={isHome ? null : <TokenAlerts variant="strip" />}
+      >
+        <QuotaBanner compact />
+        {isHome && <TokenAlerts variant="card" />}
+        {children}
+      </MobileShell>
+    )
   }
 
   return (

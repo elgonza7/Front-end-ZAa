@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { KeyRound, X } from 'lucide-react'
+import { ChevronRight, KeyRound, X } from 'lucide-react'
 import { getAuthorizations } from '../../api/authorizationsService.js'
 import { useVisiblePolling } from '../../lib/useVisiblePolling.js'
 import { hasReceivedToken, tokenRemainingMs, formatClock } from '../../lib/tokenTimer.js'
@@ -23,7 +23,9 @@ const alertKey = (item) => `${item.id}:${item.tokenRecibidoAt}`
 
 // Aviso flotante (arriba a la derecha, en cualquier pantalla del panel):
 // "Fulano te envió el token, quedan 4:12 para autorizar". Tocarlo lleva a Tokens.
-export default function TokenAlerts() {
+// En el celular no flota (tapaba el encabezado y el menú): es una franja
+// (variant="strip") o la primera tarjeta de Inicio (variant="card").
+export default function TokenAlerts({ variant = 'floating' }) {
   const [items, setItems] = useState([])
   const [now, setNow] = useState(() => Date.now())
   const [dismissed, setDismissed] = useState(readDismissed)
@@ -65,6 +67,49 @@ export default function TokenAlerts() {
     const next = [...dismissed, ...pending.map(({ item }) => alertKey(item))]
     setDismissed(next)
     sessionStorage.setItem(DISMISSED_KEY, JSON.stringify(next))
+  }
+
+  const urgent = expired || remaining < 60_000
+  const shortText = others > 0 ? `${pending.length} tokens recibidos` : `Token de ${first.patientName.split(' ')[0]}`
+
+  if (variant === 'strip') {
+    return (
+      <div role="alert" className={`border-t ${urgent ? 'border-red-500/50 bg-red-600 text-white' : 'border-[var(--accent)]/50 bg-[var(--accent)] text-[var(--bg)]'}`}>
+        <div className="mx-auto flex h-12 max-w-2xl items-center pl-[18px] pr-1">
+          <button type="button" onClick={() => navigate('/dashboard/tokens')} className="flex h-12 min-w-0 flex-1 items-center gap-2.5 text-left text-[15px] font-semibold">
+            <KeyRound size={19} className="shrink-0" />
+            <span className="min-w-0 flex-1 truncate">{shortText}</span>
+            <span className="shrink-0 tabular-nums">{expired ? 'Venció' : formatClock(remaining)}</span>
+            <ChevronRight size={19} className="shrink-0" />
+          </button>
+          <button type="button" onClick={dismiss} aria-label="Cerrar aviso" className="flex h-12 w-11 shrink-0 items-center justify-center">
+            <X size={19} />
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  if (variant === 'card') {
+    return (
+      <button
+        type="button"
+        role="alert"
+        onClick={() => navigate('/dashboard/tokens')}
+        className={`press mt-4 flex min-h-[72px] w-full items-center gap-3.5 rounded-2xl border bg-[var(--surface)] px-4 py-3 text-left ${urgent ? 'border-red-500' : 'border-[var(--accent)]'}`}
+      >
+        <KeyRound size={22} className={`shrink-0 ${urgent ? 'text-red-500' : 'text-[var(--accent)]'}`} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-base font-semibold text-[var(--text-strong)]">
+            {others > 0 ? `Llegaron ${pending.length} tokens` : `Llegó el token de ${first.patientName.split(' ')[0]}`}
+          </span>
+          <span className="block text-sm text-[var(--muted)]">{expired ? 'Hay que pedir otro' : 'Tocá para autorizar'}</span>
+        </span>
+        <span className={`shrink-0 text-xl font-bold tabular-nums ${urgent ? 'text-red-500' : 'text-[var(--accent)]'}`}>
+          {expired ? 'Venció' : formatClock(remaining)}
+        </span>
+      </button>
+    )
   }
 
   return (

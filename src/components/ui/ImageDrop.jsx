@@ -25,8 +25,8 @@ export default function ImageDrop({ value, onSelect, onRemove, label, height = 1
         )}
       </div>
 
-      <div className="mt-2 flex items-center gap-2">
-        <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs text-[var(--muted)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]">
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs text-[var(--muted)] transition-colors max-lg:min-h-11 hover:border-[var(--accent)] hover:text-[var(--accent)]">
           <ImagePlus size={14} />
           {value ? 'Cambiar' : 'Subir imagen'}
           <input type="file" accept="image/*" className="hidden" onChange={handleChange} />
@@ -35,7 +35,7 @@ export default function ImageDrop({ value, onSelect, onRemove, label, height = 1
           <button
             type="button"
             onClick={onRemove}
-            className="flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs text-[var(--muted)] transition-colors hover:border-red-500/40 hover:text-red-400"
+            className="flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs text-[var(--muted)] transition-colors max-lg:min-h-11 hover:border-red-500/40 hover:text-red-400"
           >
             <Trash2 size={14} />
             Quitar

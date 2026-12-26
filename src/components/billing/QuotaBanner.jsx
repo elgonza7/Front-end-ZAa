@@ -15,12 +15,13 @@ const POLL_MS = 5 * 60_000
 const DISMISS_KEY = 'zero_quota_warning_dismissed'
 
 function formatResetDate(iso) {
-  if (!iso) return 'el 1° del mes que viene'
+  if (!iso) return '1° del mes que viene'
   // Se guarda como medianoche de Argentina en UTC: se muestra en hora AR.
   return new Date(iso).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', timeZone: 'America/Argentina/Buenos_Aires' })
 }
 
-export default function QuotaBanner() {
+// compact: un renglón, para el celular.
+export default function QuotaBanner({ compact = false }) {
   const [profile, setProfile] = useState(null)
   const [dismissed, setDismissed] = useState(() => sessionStorage.getItem(DISMISS_KEY) === '1')
   const location = useLocation()
@@ -43,6 +44,40 @@ export default function QuotaBanner() {
   const next = customNext ? null : nextName
   const onBilling = location.pathname === '/dashboard/facturacion'
   const exhausted = state.level === 'exhausted'
+
+  function dismiss() {
+    sessionStorage.setItem(DISMISS_KEY, '1')
+    setDismissed(true)
+  }
+
+  if (compact) {
+    return (
+      <div
+        role="status"
+        className={`mt-3 flex items-center gap-2 rounded-xl border py-1 pl-3.5 pr-1 text-sm text-[var(--text-strong)] ${
+          exhausted ? 'border-red-500/50 bg-red-500/10' : 'border-amber-500/50 bg-amber-500/10'
+        }`}
+      >
+        <p className="min-w-0 flex-1 py-2">
+          {exhausted ? (
+            <><strong>Asistente en pausa:</strong> se terminó el cupo. Vuelve el {formatResetDate(profile.tokensResetAt)}, sin cobros extra.</>
+          ) : (
+            <>Usaste el <strong>{state.percent}%</strong> del cupo del mes.</>
+          )}
+        </p>
+        {!onBilling && hasLabRole('ADMIN') && (
+          <Link to="/dashboard/facturacion?seccion=planes" className="flex min-h-11 shrink-0 items-center px-2.5 font-semibold text-[var(--accent)]">
+            Ver planes
+          </Link>
+        )}
+        {!exhausted && (
+          <button type="button" aria-label="Cerrar aviso" onClick={dismiss} className="flex h-11 w-10 shrink-0 items-center justify-center text-[var(--muted)]">
+            <X size={18} />
+          </button>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div
@@ -96,10 +131,7 @@ export default function QuotaBanner() {
           <button
             type="button"
             aria-label="Cerrar aviso"
-            onClick={() => {
-              sessionStorage.setItem(DISMISS_KEY, '1')
-              setDismissed(true)
-            }}
+            onClick={dismiss}
             className="rounded-lg p-1.5 text-[var(--muted)] hover:text-[var(--text-strong)]"
           >
             <X size={16} />

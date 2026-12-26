@@ -12,6 +12,8 @@ import FlowNodePanel from '../components/flow/FlowNodePanel.jsx'
 import { getNodeAtPath, getOptionLabelAtPath, updateNodeAtPath, renameOptionAtPath, deleteOptionAtPath } from '../components/flow/flowTree.js'
 import { getFlow, saveFlow } from '../api/flowService.js'
 import { getLabProfile } from '../api/labService.js'
+import { useIsMobile } from '../lib/useIsMobile.js'
+import MobileFlow from '../components/mobile/MobileFlow.jsx'
 
 export function FlowTutorial() {
   return (
@@ -86,6 +88,7 @@ export default function FlowBuilder() {
   const [selectedPath, setSelectedPath] = useState(null)
   const [loadError, setLoadError] = useState('')
   const toast = useToast()
+  const isMobile = useIsMobile()
 
   // Arranca en true para no disparar un guardado apenas termina de cargar el
   // flujo inicial (ese setTree no es una edición del usuario) — se consume
@@ -217,7 +220,7 @@ export default function FlowBuilder() {
 
   if (loadError !== '') {
     return (
-      <LabLayout title="Flujo de conversación">
+      <LabLayout title="Flujo de conversación" mobileTitle="Flujo">
         <ErrorState message={loadError} onRetry={retryFlow} />
       </LabLayout>
     )
@@ -225,9 +228,49 @@ export default function FlowBuilder() {
 
   if (loading || !tree) {
     return (
-      <LabLayout title="Flujo de conversación" userLabel="Cargando…">
+      <LabLayout title="Flujo de conversación" mobileTitle="Flujo" userLabel="Cargando…">
         <PageLoader label="Cargando flujo…" />
       </LabLayout>
+    )
+  }
+
+  const conflictCard = conflict && (
+    <Card className="max-lg:mt-4 flex flex-col gap-3 border-amber-500/50 bg-amber-500/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <p className="flex items-start gap-2 text-sm text-[var(--text-strong)]">
+        <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-500" />
+        El flujo se cambió desde otra pestaña o computadora. Tus últimos cambios de acá todavía
+        no se guardaron.
+      </p>
+      <div className="flex shrink-0 flex-wrap gap-2">
+        <Button className="px-3 py-2 text-xs" onClick={reloadLatest}>
+          Cargar la versión nueva
+        </Button>
+        <Button variant="outline" className="px-3 py-2 text-xs" disabled={saving} onClick={() => handleSave(true)}>
+          Guardar la mía igual
+        </Button>
+      </div>
+    </Card>
+  )
+  const help = (
+    <HelpButton title="Cómo funciona el flujo de conversación">
+      <FlowTutorial />
+    </HelpButton>
+  )
+
+  if (isMobile) {
+    return (
+      <MobileFlow
+        help={help}
+        tree={tree}
+        allowHandoff={allowHandoff}
+        conflictCard={conflictCard}
+        saveLabel={saving || autoSaving ? 'Guardando…' : savedAt ? 'Guardado' : 'Se guarda solo'}
+        saving={saving}
+        onSave={() => handleSave()}
+        onChangeNode={(path, node) => setTree((prev) => updateNodeAtPath(prev, path, () => node))}
+        onRename={(path, name) => setTree((prev) => renameOptionAtPath(prev, path, name))}
+        onDelete={(path) => setTree((prev) => deleteOptionAtPath(prev, path))}
+      />
     )
   }
 
@@ -235,11 +278,7 @@ export default function FlowBuilder() {
     <LabLayout
       title="Flujo de conversación"
       subtitle="Armá el árbol de respuestas del bot: cada rama es una opción que el paciente puede elegir"
-      headerActions={
-        <HelpButton title="Cómo funciona el flujo de conversación">
-          <FlowTutorial />
-        </HelpButton>
-      }
+      headerActions={help}
     >
       <div className="space-y-5">
         <Card className="flex items-start gap-3 p-4">
@@ -253,23 +292,7 @@ export default function FlowBuilder() {
           </p>
         </Card>
 
-        {conflict && (
-          <Card className="flex flex-col gap-3 border-amber-500/50 bg-amber-500/10 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="flex items-start gap-2 text-sm text-[var(--text-strong)]">
-              <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-500" />
-              El flujo se cambió desde otra pestaña o computadora. Tus últimos cambios de acá todavía
-              no se guardaron.
-            </p>
-            <div className="flex shrink-0 flex-wrap gap-2">
-              <Button className="px-3 py-2 text-xs" onClick={reloadLatest}>
-                Cargar la versión nueva
-              </Button>
-              <Button variant="outline" className="px-3 py-2 text-xs" disabled={saving} onClick={() => handleSave(true)}>
-                Guardar la mía igual
-              </Button>
-            </div>
-          </Card>
-        )}
+        {conflictCard}
 
         <FlowMap tree={tree} selectedPath={selectedPath} onSelect={setSelectedPath} />
 

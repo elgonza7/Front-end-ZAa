@@ -68,6 +68,17 @@ Dic 2026: la lista previa arranca con un bloque **obligatorio** (verificación e
 - **Planes** (18 dic 2026): 40/100/150 por pacientes por día (Básico hasta 20, Profesional 20-50, Premium 50-150; `patientsLabel`, `teamLabel` en `lib/pricing.js`) + cuarta tarjeta "A medida" (más de 150, `components/billing/CustomPlanCard.jsx`, mailto a `CONTACT_EMAIL`) en Landing, Precios y Facturación. Desde Premium, `nextPlanName` recomienda "A medida".
 - **Equipo y roles** (18 dic 2026): pantalla `LabTeam.jsx` (/dashboard/equipo, solo Admin) para invitar personas con rol (Admin / Profesional / Recepción) por link; el link se muestra una sola vez (Copiar / Enviar por WhatsApp; "Nuevo link" si se pierde). La persona lo abre en `/unirme` (`JoinTeam.jsx`, pública) y elige email y contraseña. El rol viene en el login (`labRole`, sessionStorage `zero_lab_role`) y se refresca con `/lab/me` (`myRole`) en `LabLayout`. El menú se filtra con `minRole` de `config/nav.js` (`hasLabRole` en `lib/labRoles.js`) y una URL directa a algo no permitido redirige al Panel. **Mantener `minRole` igual que `RequireLabRole` del backend.** Recepción no ve el interruptor del asistente; Profesional y Recepción no consultan la conexión de WhatsApp en el Panel ni ven el botón de Facturación del aviso de cupo.
 
+## Celular (26 dic 2026)
+
+Por debajo de 1024 px (`useIsMobile()`, mismo corte que el menú lateral) el panel usa **vistas propias** en `components/mobile/`; la compu no cambia. No meter clases `sm:` para "arreglar el celular" en el JSX de la compu: tocar la vista `Mobile*`.
+
+- **Patrón**: la página conserva estado y handlers y, después de todos los hooks, `if (isMobile) return <MobileX …/>`. `LabLayout` recibe `mobileTitle` y `mobileDetail={{ key, title, actions, onBack, content }}` y dibuja `MobileShell` (encabezado de un renglón + barra de abajo `MOBILE_TABS`: Inicio, Atención, Órdenes, Tokens, Más). "Más" es `LabMore.jsx` (/dashboard/mas). "Autorizaciones" se llama "Órdenes" en el celular.
+- **Lista → detalle → hojas viven en la URL** (`?ver=`, `?hoja=`, `?seccion=`, `?rama=`, `?metricas`) con `useScreenParams()`, así "Atrás" del teléfono los cierra. `swap` = cambiar sin sumar paso; `closeAll` después de una acción que saca el ítem; `useCloseWhenMissing` si el ítem desaparece.
+- **Botones fijos abajo**: `<MobileFooter>` (portal: usar `onClick`, no `type="submit"`). En la compu queda en su lugar con `className`.
+- Piezas: `ui.jsx` (`Row`, `Tabs`, `DataRow`, `SearchBar`, `IconButton`…). `Modal` es una hoja desde abajo en el celular. Clases `m-flat` / `m-hide`: tarjeta sin marco / texto oculto dentro de un detalle de celular.
+- Después de tomar/cargar/autorizar llamar `notifyPendingChanged()` para refrescar los numeritos de la barra.
+- Criterio: un dato por renglón, explicaciones detrás de "?", nada tocable de menos de 44 px, casi todo en una pantalla.
+
 ## UX / diseño
 
 Se hizo una revisión completa contra investigación de UX actual (Nielsen Norman, comparativas de ManyChat/Landbot/Typebot/Gallabox, guías de dashboards SaaS) el 28 sep 2026: la conclusión fue que la app **ya sigue bien la mayoría de las buenas prácticas** (semáforo de estado con CTA accionable en el Panel, ayuda progresiva detrás de botones "?", estados vacíos en todos los gráficos, un solo color de acento, grillas responsive). No hacer un rediseño visual grande sin que el dueño dé una dirección concreta (paleta, layout, qué pantalla puntual) — no hay pedido pendiente de eso, ya se le avisó y no pidió más por ahora.

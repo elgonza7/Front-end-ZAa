@@ -8,6 +8,8 @@ import HelpButton from '../components/ui/HelpButton.jsx'
 import PageLoader from '../components/ui/PageLoader.jsx'
 import ErrorState from '../components/ui/ErrorState.jsx'
 import { getPatients } from '../api/patientsService.js'
+import MobilePatients from '../components/mobile/MobilePatients.jsx'
+import { useIsMobile } from '../lib/useIsMobile.js'
 
 export function PacientesTutorial() {
   return (
@@ -71,6 +73,7 @@ export default function LabPatients() {
   const [obraSocial, setObraSocial] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
+  const isMobile = useIsMobile()
 
   function fetchPatients() {
     getPatients()
@@ -120,15 +123,38 @@ export default function LabPatients() {
     setTo('')
   }
 
+  const help = (
+    <HelpButton title="Cómo funciona Pacientes">
+      <PacientesTutorial />
+    </HelpButton>
+  )
+
+  if (isMobile) {
+    const setters = { query: setQuery, obraSocial: setObraSocial, from: setFrom, to: setTo }
+    return (
+      <MobilePatients
+        help={help}
+        patients={patients}
+        visible={visible}
+        obrasSociales={obrasSociales}
+        filters={{ query, obraSocial, from, to }}
+        setFilter={(field, value) => setters[field](value)}
+        clearFilters={clearFilters}
+        loading={loading}
+        error={error}
+        onRetry={retry}
+        onDownload={() => downloadCsv(visible)}
+        formatDate={formatDate}
+        capitalize={capitalize}
+      />
+    )
+  }
+
   return (
     <LabLayout
       title="Pacientes"
       subtitle="Todas las personas que le escribieron a tu laboratorio"
-      headerActions={
-        <HelpButton title="Cómo funciona Pacientes">
-          <PacientesTutorial />
-        </HelpButton>
-      }
+      headerActions={help}
     >
       {loading ? (
         <PageLoader />
@@ -199,70 +225,44 @@ export default function LabPatients() {
                 : 'Ningún paciente coincide con esos filtros.'}
             </Card>
           ) : (
-            <>
-              {/* Escritorio: tabla */}
-              <Card className="hidden overflow-x-auto md:block">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-[var(--border)] text-xs text-[var(--muted)]">
-                    <tr>
-                      <th className="px-4 py-3 font-medium">Paciente</th>
-                      <th className="px-4 py-3 font-medium">DNI</th>
-                      <th className="px-4 py-3 font-medium">Teléfono</th>
-                      <th className="px-4 py-3 font-medium">Obra social</th>
-                      <th className="px-4 py-3 font-medium">Último contacto</th>
-                      <th className="px-4 py-3 font-medium">Último tema</th>
+            <Card className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-[var(--border)] text-xs text-[var(--muted)]">
+                  <tr>
+                    <th className="px-4 py-3 font-medium">Paciente</th>
+                    <th className="px-4 py-3 font-medium">DNI</th>
+                    <th className="px-4 py-3 font-medium">Teléfono</th>
+                    <th className="px-4 py-3 font-medium">Obra social</th>
+                    <th className="px-4 py-3 font-medium">Último contacto</th>
+                    <th className="px-4 py-3 font-medium">Último tema</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visible.map((p) => (
+                    <tr key={p.phone} className="border-b border-[var(--border)]/60 last:border-0 hover:bg-[var(--bg)]/60">
+                      <td className="px-4 py-3">
+                        <p className="font-medium text-[var(--text-strong)]">{p.name || 'Sin nombre'}</p>
+                        <p className="text-xs text-[var(--muted)]">Desde {formatDate(p.firstContactAt)} · {p.messageCount} mensajes</p>
+                      </td>
+                      <td className="px-4 py-3 text-[var(--text)]">{p.dni || '—'}</td>
+                      <td className="px-4 py-3">
+                        <a href={`https://wa.me/${p.phone}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-[var(--text)] hover:text-[var(--accent)]">
+                          +{p.phone} <MessageCircle size={13} />
+                        </a>
+                      </td>
+                      <td className="px-4 py-3 text-[var(--text)]">{p.obraSocial || '—'}</td>
+                      <td className="px-4 py-3 text-[var(--text)]">{formatDate(p.lastContactAt)}</td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[var(--text)]">{capitalize(p.lastTopic) || '—'}</span>
+                          {p.openRequests > 0 && <Badge variant="warning">Pedido abierto</Badge>}
+                        </div>
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {visible.map((p) => (
-                      <tr key={p.phone} className="border-b border-[var(--border)]/60 last:border-0 hover:bg-[var(--bg)]/60">
-                        <td className="px-4 py-3">
-                          <p className="font-medium text-[var(--text-strong)]">{p.name || 'Sin nombre'}</p>
-                          <p className="text-xs text-[var(--muted)]">Desde {formatDate(p.firstContactAt)} · {p.messageCount} mensajes</p>
-                        </td>
-                        <td className="px-4 py-3 text-[var(--text)]">{p.dni || '—'}</td>
-                        <td className="px-4 py-3">
-                          <a href={`https://wa.me/${p.phone}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-[var(--text)] hover:text-[var(--accent)]">
-                            +{p.phone} <MessageCircle size={13} />
-                          </a>
-                        </td>
-                        <td className="px-4 py-3 text-[var(--text)]">{p.obraSocial || '—'}</td>
-                        <td className="px-4 py-3 text-[var(--text)]">{formatDate(p.lastContactAt)}</td>
-                        <td className="px-4 py-3">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-[var(--text)]">{capitalize(p.lastTopic) || '—'}</span>
-                            {p.openRequests > 0 && <Badge variant="warning">Pedido abierto</Badge>}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </Card>
-
-              {/* Celular: tarjetas */}
-              <div className="space-y-3 md:hidden">
-                {visible.map((p) => (
-                  <Card key={p.phone} className="p-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="font-semibold text-[var(--text-strong)]">{p.name || 'Sin nombre'}</p>
-                      {p.openRequests > 0 && <Badge variant="warning">Pedido abierto</Badge>}
-                    </div>
-                    <div className="mt-2 space-y-1 text-sm text-[var(--text)]">
-                      {p.dni && <p>DNI {p.dni}</p>}
-                      {p.obraSocial && <p>{p.obraSocial}</p>}
-                      <a href={`https://wa.me/${p.phone}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 hover:text-[var(--accent)]">
-                        +{p.phone} <MessageCircle size={13} />
-                      </a>
-                    </div>
-                    <p className="mt-2 text-xs text-[var(--muted)]">
-                      Último contacto {formatDate(p.lastContactAt)}
-                      {p.lastTopic ? ` · ${capitalize(p.lastTopic)}` : ''}
-                    </p>
-                  </Card>
-                ))}
-              </div>
-            </>
+                  ))}
+                </tbody>
+              </table>
+            </Card>
           )}
         </div>
       )}

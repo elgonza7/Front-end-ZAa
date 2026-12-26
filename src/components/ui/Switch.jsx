@@ -7,7 +7,7 @@ export default function Switch({ checked, onChange, disabled = false, label }) {
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange?.(!checked)}
-      className={`relative inline-flex h-7 w-14 shrink-0 items-center rounded-full border transition-colors duration-200 ${
+      className={`relative inline-flex h-7 w-14 shrink-0 items-center rounded-full border transition-colors duration-200 after:absolute after:-inset-x-2 after:-inset-y-2.5 after:content-[''] ${
         checked
           ? 'border-[var(--accent)] bg-gradient-to-r from-[var(--accent)] to-[var(--accent-soft)]'
           : 'border-[var(--border)] bg-[var(--bg)]'

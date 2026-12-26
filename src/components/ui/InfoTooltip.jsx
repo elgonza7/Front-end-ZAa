@@ -14,7 +14,7 @@ export default function InfoTooltip({ text }) {
         onMouseEnter={() => setOpen(true)}
         onMouseLeave={() => setOpen(false)}
         onClick={() => setOpen((prev) => !prev)}
-        className="text-[var(--muted)] hover:text-[var(--accent)]"
+        className="relative text-[var(--muted)] after:absolute after:-inset-3.5 after:content-[''] hover:text-[var(--accent)]"
         aria-label="Más información"
       >
         <Info size={14} />

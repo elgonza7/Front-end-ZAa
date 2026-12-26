@@ -14,9 +14,9 @@ import FlowNodePreview from './FlowNodePreview.jsx'
 // cerrar es la X). Portal a <body>, mismo motivo que Modal.jsx: el header
 // del dashboard usa backdrop-blur, que rompería el centrado/posicionamiento
 // de un position:fixed si quedara anidado adentro.
-export default function FlowNodePanel({ node, label, allowHandoff, onChange, onOpenChild, onClose, currentLabel, onRenameSelf, onDeleteSelf }) {
+export default function FlowNodePanel({ node, label, allowHandoff, onChange, onOpenChild, onClose, currentLabel, onRenameSelf, onDeleteSelf, startEditing = false }) {
   const [fullscreen, setFullscreen] = useState(false)
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState(startEditing)
 
   // Si cambiás de rama sin cerrar el panel (ej. tocando una rama hija desde
   // el preview), siempre se vuelve a arrancar en modo lectura — editar una
@@ -61,13 +61,13 @@ export default function FlowNodePanel({ node, label, allowHandoff, onChange, onO
             <button
               type="button"
               onClick={() => setFullscreen((prev) => !prev)}
-              className="text-[var(--muted)] hover:text-[var(--text-strong)]"
+              className="hidden text-[var(--muted)] hover:text-[var(--text-strong)] lg:block"
               aria-label={fullscreen ? 'Salir de pantalla completa' : 'Ver en pantalla completa'}
               title={fullscreen ? 'Salir de pantalla completa' : 'Ver en pantalla completa'}
             >
               {fullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
             </button>
-            <button type="button" onClick={onClose} className="text-[var(--muted)] hover:text-[var(--text-strong)]" aria-label="Cerrar">
+            <button type="button" onClick={onClose} className="text-[var(--muted)] max-lg:-my-3 max-lg:-mr-3 max-lg:flex max-lg:h-12 max-lg:w-12 max-lg:items-center max-lg:justify-center hover:text-[var(--text-strong)]" aria-label="Cerrar">
               <X size={18} />
             </button>
           </div>

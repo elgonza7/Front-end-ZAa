@@ -10,6 +10,9 @@ import Button from '../components/ui/Button.jsx'
 import HelpButton from '../components/ui/HelpButton.jsx'
 import { getHandoffQueue, claimConversation, resolveConversation, isPendingHandoff } from '../api/handoffService.js'
 import { useVisiblePolling } from '../lib/useVisiblePolling.js'
+import MobileHandoff from '../components/mobile/MobileHandoff.jsx'
+import { useIsMobile } from '../lib/useIsMobile.js'
+import { notifyPendingChanged } from '../lib/pendingEvents.js'
 
 export function AtencionHumanaTutorial() {
   return (
@@ -95,6 +98,7 @@ export default function HandoffInbox() {
   const [busyId, setBusyId] = useState(null)
   const [error, setError] = useState('')
   const toast = useToast()
+  const isMobile = useIsMobile()
 
   const lastChangeAt = useRef(0)
 
@@ -137,6 +141,7 @@ export default function HandoffInbox() {
       // Ya no desaparece: queda marcada como tomada (abajo de las pendientes).
       const claimedAt = new Date().toISOString()
       setQueue((prev) => prev.map((c) => (c.id === id ? { ...c, status: 'CLAIMED', claimedAt } : c)))
+      notifyPendingChanged()
     } catch (err) {
       toast.error(err.message || 'No se pudo tomar la conversación. Intentá de nuevo.')
       fetchQueue()
@@ -152,8 +157,11 @@ export default function HandoffInbox() {
       lastChangeAt.current = Date.now()
       setQueue((prev) => prev.filter((c) => c.id !== conv.id))
       toast.success('Listo, se sacó de Atención humana.')
+      notifyPendingChanged()
+      return true
     } catch (err) {
       toast.error(err.message || 'No se pudo marcar como lista. Intentá de nuevo.')
+      return false
     } finally {
       setBusyId(null)
     }
@@ -171,15 +179,35 @@ export default function HandoffInbox() {
   const pending = queue.filter(isPendingHandoff)
   const claimed = queue.filter((c) => !isPendingHandoff(c))
 
+  const help = (
+    <HelpButton title="Cómo funciona Atención humana">
+      <AtencionHumanaTutorial />
+    </HelpButton>
+  )
+
+  if (isMobile) {
+    return (
+      <MobileHandoff
+        help={help}
+        pending={pending}
+        claimed={claimed}
+        labelOf={(conv) => handoffLabel(conv).replace('Pidió: ', '')}
+        loading={loading}
+        error={error}
+        onRetry={retryQueue}
+        busyId={busyId}
+        onClaim={handleClaim}
+        onResolve={handleResolve}
+        onCopyDni={copyDni}
+      />
+    )
+  }
+
   return (
     <LabLayout
       title="Atención humana"
       subtitle="Pacientes que necesitan que alguien del equipo haga algo — hablarles, o enviarles su resultado"
-      headerActions={
-        <HelpButton title="Cómo funciona Atención humana">
-          <AtencionHumanaTutorial />
-        </HelpButton>
-      }
+      headerActions={help}
     >
       {loading ? (
         <PageLoader />

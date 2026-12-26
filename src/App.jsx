@@ -27,6 +27,7 @@ const LabIndicaciones = lazy(() => import('./pages/LabIndicaciones.jsx'))
 const LabAuthorizations = lazy(() => import('./pages/LabAuthorizations.jsx'))
 const LabPatients = lazy(() => import('./pages/LabPatients.jsx'))
 const LabTokens = lazy(() => import('./pages/LabTokens.jsx'))
+const LabMore = lazy(() => import('./pages/LabMore.jsx'))
 const LabTeam = lazy(() => import('./pages/LabTeam.jsx'))
 const JoinTeam = lazy(() => import('./pages/JoinTeam.jsx'))
 const AdminPanel = lazy(() => import('./pages/AdminPanel.jsx'))
@@ -78,6 +79,7 @@ export default function App() {
         <Route path="/dashboard/tokens" element={<RequireAuth role="lab"><LabTokens /></RequireAuth>} />
         <Route path="/dashboard/mensajes" element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard/flujo" element={<RequireAuth role="lab"><FlowBuilder /></RequireAuth>} />
+        <Route path="/dashboard/mas" element={<RequireAuth role="lab"><LabMore /></RequireAuth>} />
         <Route path="/dashboard/equipo" element={<RequireAuth role="lab"><LabTeam /></RequireAuth>} />
         <Route path="/dashboard/configuracion" element={<RequireAuth role="lab"><LabSettings /></RequireAuth>} />
         <Route path="/dashboard/conversaciones" element={<RequireAuth role="lab"><HandoffInbox /></RequireAuth>} />

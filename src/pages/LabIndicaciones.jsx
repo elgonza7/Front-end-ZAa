@@ -11,6 +11,9 @@ import ErrorState from '../components/ui/ErrorState.jsx'
 import PageLoader from '../components/ui/PageLoader.jsx'
 import { EditableField } from '../components/settings/ObraSocialEditModal.jsx'
 import { useToast } from '../lib/toastContext.js'
+import { useIsMobile } from '../lib/useIsMobile.js'
+import MobileFooter from '../components/mobile/MobileFooter.jsx'
+import MobileIndicaciones from '../components/mobile/MobileIndicaciones.jsx'
 import {
   getIndicaciones,
   createIndicacion,
@@ -116,7 +119,7 @@ function IndicacionForm({ initial, onSaved }) {
         </p>
       )}
 
-      <div className="mt-5 flex justify-end">
+      <MobileFooter className="mt-5 flex justify-end">
         <Button
           type="button"
           onClick={handleSave}
@@ -126,7 +129,7 @@ function IndicacionForm({ initial, onSaved }) {
           <Save size={16} />
           {saving ? 'Guardando…' : 'Guardar'}
         </Button>
-      </div>
+      </MobileFooter>
     </>
   )
 }
@@ -140,6 +143,7 @@ export default function LabIndicaciones() {
   const [deleting, setDeleting] = useState(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const toast = useToast()
+  const isMobile = useIsMobile()
 
   function fetchItems() {
     getIndicaciones()
@@ -189,16 +193,60 @@ export default function LabIndicaciones() {
   const visible = items.filter((i) => i.nombre.toLowerCase().includes(query.trim().toLowerCase()))
   const activeCount = items.filter((i) => i.habilitada).length
 
+  const deleteDialog = (
+    <ConfirmDialog
+      open={!!deleting}
+      title="Borrar indicación"
+      confirmLabel="Borrar"
+      danger
+      loading={deleteBusy}
+      onCancel={() => setDeleting(null)}
+      onConfirm={confirmDelete}
+    >
+      ¿Borrar las indicaciones de <strong>{deleting?.nombre}</strong>? El asistente va a dejar de
+      usarlas. Si solo querés que no las use por un tiempo, mejor apagala con el interruptor.
+    </ConfirmDialog>
+  )
+  const help = (
+    <HelpButton title="Cómo funcionan las indicaciones analíticas">
+      <IndicacionesTutorial />
+    </HelpButton>
+  )
+
+  if (isMobile) {
+    return (
+      <MobileIndicaciones
+        help={help}
+        items={items}
+        visible={visible}
+        query={query}
+        setQuery={setQuery}
+        loading={loading}
+        error={error}
+        onRetry={retry}
+        onToggle={handleToggle}
+        onDelete={setDeleting}
+        renderForm={(item, close) => (
+          <IndicacionForm
+            initial={item}
+            onSaved={(saved, isNew) => {
+              handleSaved(saved, isNew)
+              close()
+            }}
+          />
+        )}
+      >
+        {deleteDialog}
+      </MobileIndicaciones>
+    )
+  }
+
   return (
     <>
       <LabLayout
         title="Indicaciones analíticas"
         subtitle="Cómo tiene que prepararse el paciente para cada estudio"
-        headerActions={
-          <HelpButton title="Cómo funcionan las indicaciones analíticas">
-            <IndicacionesTutorial />
-          </HelpButton>
-        }
+        headerActions={help}
       >
         {loading ? (
           <PageLoader />
@@ -301,18 +349,7 @@ export default function LabIndicaciones() {
         {editing && <IndicacionForm key={editing.id || 'nueva'} initial={editing.id ? editing : null} onSaved={handleSaved} />}
       </Modal>
 
-      <ConfirmDialog
-        open={!!deleting}
-        title="Borrar indicación"
-        confirmLabel="Borrar"
-        danger
-        loading={deleteBusy}
-        onCancel={() => setDeleting(null)}
-        onConfirm={confirmDelete}
-      >
-        ¿Borrar las indicaciones de <strong>{deleting?.nombre}</strong>? El asistente va a dejar de
-        usarlas. Si solo querés que no las use por un tiempo, mejor apagala con el interruptor.
-      </ConfirmDialog>
+      {deleteDialog}
     </>
   )
 }
